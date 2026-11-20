@@ -16,8 +16,7 @@ const seatAndCommission = (seat: string) => [event('seat/taken', { seat, uid: `t
 const SCRIPT = { main: [6, 6, 6, 6, 1, 1, 1, 1, 6, 2, 1], natives: [1, 2, 3, 4, 5], hunting: [6, 6], combat: [1, 1, 1, 1, 1, 1] };
 const FOOT = { askaris: 5, bearers: 6, food: 60 };
 
-function intoTheVeldt() {
-  const base = [created('ABCDE', LAYOUT, 18, SCRIPT), ...seatAndCommission('bottom-1'), ...seatAndCommission('top-1'), event('game/started', {})];
+function intoTheVeldt(base = [created('ABCDE', LAYOUT, 18, SCRIPT), ...seatAndCommission('bottom-1'), ...seatAndCommission('top-1'), event('game/started', {})]) {
   const s0 = reduce(base);
   const ticket = s0.explorers[0].hand.find((id) => card(id).donation.kind === 'ticket' && (card(id).donation as { port: string }).port === 'mombasa')!;
   const pass = (seat: string, s: ReturnType<typeof reduce>) => {
@@ -93,6 +92,27 @@ describe('natives discovered and the explorer\'s policy (rules §7.7, §8.1)', (
     const over = reduce([...remain, event('natives/policy', { seat: 'bottom-1', policy: 4 }), event('turn/ended', { seat: 'bottom-1' })]);
     expect(over.diagnostics).toEqual([]);
     expect(over.turn!.current).toBe('top-1');
+  });
+  it('lost on the way out of their hex, the expedition remains among the natives: the policy is asked before the turn ends (prompt 91)', () => {
+    const base = [created('ABCDE', LAYOUT, 18, { ...SCRIPT, main: [...SCRIPT.main, 1] }), ...seatAndCommission('bottom-1'), ...seatAndCommission('top-1'), event('game/started', {})];
+    const { events, pass } = intoTheVeldt(base);
+    const ev = [...events, event('natives/policy', { seat: 'bottom-1', policy: 4 }), event('turn/ended', { seat: 'bottom-1' })];
+    const begun = [...ev, ...pass('top-1', reduce(ev)), event('disaster/faced', { seat: 'bottom-1' })];
+    const blank = moveTargets(reduce(begun), reduce(begun).explorers[0]).find((t) => t.unknown)!.hex; // c25r12 is mapped: no lost check on the way there
+    const lost = [...begun, event('expedition/moved', { seat: 'bottom-1', path: [blank] })];
+    const s = reduce(lost);
+    expect(s.diagnostics).toEqual([]);
+    expect(s.explorers[0].location).toEqual({ kind: 'hex', hex: 'c24r12' });
+    expect(s.turn).toMatchObject({ current: 'bottom-1', round: 4, phase: 'natives', policy: null, moved: true });
+    expect(s.turn!.log.at(-1)).toMatchObject({ kind: 'lost-check', lost: true, op: `Lost on the way to ${blank}`, brief: 'the expedition remains with tribe 1' });
+    expect(reduce([...lost, event('turn/ended', { seat: 'bottom-1' })]).turn).toMatchObject({ current: 'bottom-1', phase: 'natives' }); // not before the policy
+    const met = reduce([...lost, event('natives/policy', { seat: 'bottom-1', policy: 4 })]);
+    expect(met.turn).toMatchObject({ current: 'bottom-1', phase: 'act', policy: 4, moved: true });
+    expect(met.turn!.log.at(-1)).toMatchObject({ kind: 'reaction' });
+    const over = reduce([...lost, event('natives/policy', { seat: 'bottom-1', policy: 4 }), event('turn/ended', { seat: 'bottom-1' })]);
+    expect(over.diagnostics).toEqual([]);
+    expect(over.turn!.current).toBe('top-1');
+    expect(over.explorers[0].lastMeal).toBeTruthy();
   });
   it('a turn begun among the natives may walk away without meeting them', () => {
     const { events, pass } = intoTheVeldt();

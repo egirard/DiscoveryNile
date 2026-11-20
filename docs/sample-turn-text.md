@@ -186,6 +186,7 @@ No dice.
 - Explored c24r12 => Veldt
 - Explored c24r12 => Jungle with mountain; the second highest peak (22,000 ft); a river source with a cataract; tribe 1, 8 warriors
 - Lost on the way to c24r12 => The turn ends
+- Lost on the way to c24r11 => The expedition remains with tribe 1 *[lost on the way out of a hex whose natives were not met this turn: the policy is asked (3) before the turn ends]*
 - Turned back from c23r12 => Swamp, no way in on foot
 - Moved to c24r13
 

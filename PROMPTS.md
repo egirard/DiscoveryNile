@@ -583,3 +583,9 @@ We need to be cautious in our references to natives.  Also, this could be good o
 Agree that we need to improve the rail messages.... please proceed.  For the log messages, I'd like to have brief and complete versions of each item logged and provide an interface for expanding the brief lines that are initially presented.  your log content would be great for the brief forms.  Please take a run at implementing all of this, then push and commit so I can test on device.
 
 `Outcome: the rail tells the operation that last finished by its summary ("Explored c24r12 => Veldt; tribe 1, 8 warriors", "End of turn => 12 rations bagged, 21 eaten: 91 left"), with or without physical dice; the opened log is one entry an operation, brief first, a control (▸) on each entry opening its complete lines with their dice, which can still be tapped to be set right (scenario 036 proves the control, 037 the dice). The prompts with no dice and the folding of rounds and prices are still to do.`
+
+## 91. 2026-11-19
+
+moved but got lost; natives in the hex should have been encountered at the end of the turn
+
+`Outcome: an expedition lost on its way out of a hex whose natives it has not met this turn now remains among them: the policy is asked before the turn ends, and the rail reads "Lost on the way to c24r11 => The expedition remains with tribe 1" (scenario 016, two new steps; unit test in policy.test.ts). With the turn ending itself on, the table ends the lost turn once the natives are dealt with.`

@@ -36,14 +36,14 @@ test.describe('016 - Natives discovered and the explorer\'s policy', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Natives discovered and the explorer\'s policy',
-      'The first time an explorer enters an unpublished hex two dice are rolled for natives by the terrain (lake 2–3; veldt, swamp, jungle 2–4; mountain 5–6; 7 with a river or oasis). Found, the tribe\'s warriors are the product of three dice with the greatest capped at the distance to the nearest port, a numbered marker goes on the hex, and the turn pauses until the player chooses a policy on a panel at their edge: defensive stand, retreat, show of force, ignore, or friendly approach. Retreat returns to the previous hex and removes the marker. Re-entering a hex with a known tribe asks again without a roll. A turn begun in the tribe\'s hex may leave it without meeting the natives (prompt 77); ending the turn there is remaining, and asks for a policy first.'
+      'The first time an explorer enters an unpublished hex two dice are rolled for natives by the terrain (lake 2–3; veldt, swamp, jungle 2–4; mountain 5–6; 7 with a river or oasis). Found, the tribe\'s warriors are the product of three dice with the greatest capped at the distance to the nearest port, a numbered marker goes on the hex, and the turn pauses until the player chooses a policy on a panel at their edge: defensive stand, retreat, show of force, ignore, or friendly approach. Retreat returns to the previous hex and removes the marker. Re-entering a hex with a known tribe asks again without a roll. A turn begun in the tribe\'s hex may leave it without meeting the natives (prompt 77); ending the turn there is remaining, and asks for a policy first. An expedition lost on its way out remains too (prompt 91): the policy is asked before its turn ends.'
     );
 
     // Seed 18 (found by search under this script): bottom-1 holds a free ticket to Mombasa and $905. Main dice: roll-off 6,6,6,6 / 1,1,1,1, then the
     // step into c24r12: lost check 6 (found), terrain direction 2 (copies Mombasa's veldt), water 1 (no source). Natives
     // dice: 1,2 (3: natives on the veldt) then warriors 3,4,5, the 5 capped at distance 1 from Mombasa → 12 warriors.
-    // Combat dice 1,1,1: the natives are not hostile when ignored (since 017).
-    await page.goto('/table/?new=1&gameId=ABCDE&seed=18&dice=6,6,6,6,1,1,1,1,6,2,1&dice-natives=1,2,3,4,5&dice-hunting=1,1&dice-combat=1,1,1,1,1,1');
+    // Combat dice 1,1,1: the natives are not hostile when ignored (since 017). The last main die, 1, loses the way out of the hex (prompt 91).
+    await page.goto('/table/?new=1&gameId=ABCDE&seed=18&dice=6,6,6,6,1,1,1,1,6,2,1,1&dice-natives=1,2,3,4,5&dice-hunting=1,1&dice-combat=1,1,1,1,1,1');
     await commission(page, 'bottom-1');
     await commission(page, 'top-1');
     await page.getByTestId('start-game').click();
@@ -177,6 +177,49 @@ test.describe('016 - Natives discovered and the explorer\'s policy', () => {
           await expect(page.getByTestId('end-turn-bottom-1')).toBeVisible();
           const s = await state(page);
           expect(s.turn).toMatchObject({ current: 'bottom-1', round: 5, phase: 'act', policy: 4, moved: true });
+          expect(s.diagnostics).toEqual([]);
+        } }
+      ]
+    });
+
+    await passTurn(page);
+    await passTurn(page);
+    await expect(page.getByTestId('turn-marker-bottom-1')).toHaveAttribute('data-current', 'true');
+    await expect(page.getByTestId('policy-panel-bottom-1')).toHaveCount(0);
+    await page.getByTestId('move-target-c24r11').click();
+
+    await steps.step('lost-among-natives', {
+      description: 'The turn after, the expedition sets out for the blank hex c24r11 and is lost on a 1 (prompt 91): it stays in c24r12, among the natives it has not met this turn, so the policy panel opens before the turn can end. The rail says where the lost expedition remains',
+      verifications: [
+        { spec: 'The expedition is still in c24r12 and the policy panel is up for tribe 1; the turn has not passed', check: async () => {
+          await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c24r12');
+          await expect(page.getByTestId('policy-panel-bottom-1')).toHaveAttribute('data-tribe', '1');
+          await expect(page.getByTestId('end-turn-bottom-1')).toHaveCount(0);
+          await expect(page.locator('[data-testid^="move-target-"]')).toHaveCount(0);
+          const s = await state(page);
+          expect(s.turn).toMatchObject({ current: 'bottom-1', round: 6, phase: 'natives', policy: null, moved: true });
+          expect(s.turn!.log.at(-1)).toMatchObject({ kind: 'lost-check', lost: true });
+          expect(s.diagnostics).toEqual([]);
+        } },
+        { spec: 'The rail tells the lost step by its summary', check: async () => {
+          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toHaveText('Lost on the way to c24r11 => The expedition remains with tribe 1');
+        } }
+      ]
+    });
+
+    await page.getByTestId('policy-1-bottom-1').click();
+    await expect(page.getByTestId('policy-panel-bottom-1')).toHaveCount(0);
+    await passTurn(page);
+
+    await steps.step('lost-turn-ends', {
+      description: 'A defensive stand chosen, the natives react and the lost turn is ended: it passes to the top seat',
+      verifications: [
+        { spec: 'The turn is the top seat\'s; the lost turn\'s record holds the lost check, the reaction and the meal', check: async () => {
+          const s = await state(page);
+          expect(s.turn!.current).toBe('top-1');
+          const kinds = s.history.filter((t) => t.seat === 'bottom-1').at(-1)!.log.map((l) => l.kind);
+          expect(kinds).toEqual(expect.arrayContaining(['lost-check', 'reaction', 'hunting']));
+          expect(kinds.indexOf('lost-check')).toBeLessThan(kinds.indexOf('reaction'));
           expect(s.diagnostics).toEqual([]);
         } }
       ]

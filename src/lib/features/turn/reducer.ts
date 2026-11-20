@@ -194,12 +194,21 @@ export function remainsAmongNatives(state: GameState): boolean {
 
 /**
  * A lost check that failed ends the turn there and then (PROMPTS.md, prompt 20): nothing else can be done
- * with the expedition, so the turn goes straight on to the hunt and the meal, and passes. Called by the
+ * with the expedition, so the turn goes straight on to the hunt and the meal, and passes; unless natives in the hex
+ * are still to be met. Called by the
  * dispatcher after `expedition/moved`, so a physical table asks for the hunt's die right after the lost one.
  */
 export function endTurnAfterLost(state: GameState): GameState {
   const ending = currentExplorer(state);
   if (!ending) return advance(state);
+  // Lost on the way out of a hex with natives not yet met this turn (prompt 91): the expedition remains among them, so
+  // a policy is chosen first (rules §8.1); the turn ends, with its hunt, once they have been dealt with.
+  if (remainsAmongNatives(state)) {
+    const log = state.turn!.log;
+    const last = log.at(-1)!;
+    const tribe = state.map[(ending.location as { hex: HexId }).hex].tribe;
+    return { ...state, turn: { ...state.turn!, phase: 'natives', moved: true, log: [...log.slice(0, -1), { ...last, outcome: 'lost: the expedition stays where it is, among the natives', ...(last.op ? { brief: `the expedition remains with tribe ${tribe}` } : {}) }] } };
+  }
   if (inTheField(ending, state.map)) return advance(noting(() => eatAndHunt(state, ending), { state }));
   // At a port or in the Cape Colony the expedition is provisioned: no hunt, and the lost check's line says so.
   const where = ending.location.kind === 'port' ? `at ${BOARD.ports[ending.location.port].name}` : ending.location.kind === 'hex' ? `at ${PORTS.find((p) => p.hex === (ending.location as { hex: HexId }).hex)?.name ?? 'the Cape Colony'}`.replace('at the Cape Colony', 'in the Cape Colony') : null;

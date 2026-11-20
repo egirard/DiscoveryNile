@@ -17,7 +17,8 @@ export function outOfMoves(state: GameState): SeatId | null {
   if (!t || state.ended || state.awaiting || t.phase !== 'act') return null;
   const explorer = state.explorers.find((e) => e.seat === t.current && e.location.kind !== 'dead');
   if (!explorer || explorer.location.kind !== 'hex' || hexAt(explorer.location.hex)?.port) return null;
-  if (!t.movement || t.movement.spent <= 0) return null;
+  // Lost on the first step, nothing was spent, yet the expedition is halted all the same (prompt 91).
+  if (!t.movement || (t.movement.spent <= 0 && !t.movement.halted)) return null;
   if (moveTargets(state, explorer).length > 0) return null;
   if (!t.moved && researchPending(explorer).length > 0) return null;
   return t.current;
