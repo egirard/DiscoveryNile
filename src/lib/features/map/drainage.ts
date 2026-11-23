@@ -16,7 +16,7 @@ export interface Basin {
   name: string;
   /** The number at the mouth. */
   need: number;
-  /** Hexes of river, swamp, jungle-swamp and lake connected to the mouth, with the river's hexes beyond the board's edge. */
+  /** Hexes of river, swamp, jungle-swamp and lake on the board connected to the mouth. */
   have: number;
   hexes: Set<HexId>;
   /** An end of the system still waits for the hex it continues into: a river coming from unexplored country, or a printed end. */
@@ -82,9 +82,8 @@ export function basins(map: Mapped): Basin[] {
       // A printed river's last hex waits for its continuation until a hex is mapped running into it.
       if (!map[h] && RIVERS.some((p) => p.path.at(-1) === h && !p.continuesOffMap) && !around(h).some(({ d, n }) => courseAt(map, n)?.out === opposite(d) || (course?.in.includes(d) ?? false))) open = true;
     }
-    // The hexes beyond the board's edge count for the rivers that run off it (the tributaries that join among them).
-    const beyond = RIVERS.filter((p) => p.offMapHexes && p.path.some((h) => hexes.has(h))).reduce((sum, p) => sum + (p.offMapHexes ?? 0), 0);
-    const have = hexes.size + beyond;
+    // Only hexes on the board count (PROMPTS.md, prompt 99): a river that runs on beyond its edge gets nothing for it.
+    const have = hexes.size;
     const forcing = new Set<HexId>();
     if (have < r.drainage! && !open) {
       const ends = bodies(map, hexes).filter((b) => !fedByRiver(map, b));

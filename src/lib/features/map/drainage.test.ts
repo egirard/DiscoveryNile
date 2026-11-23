@@ -17,10 +17,10 @@ function blankBeside(from: HexId, not: HexId[] = []): { hex: HexId; back: Direct
 }
 
 describe('the hexes connected to each numbered mouth', () => {
-  it('on the board as printed: the printed courses, their tributaries, and the hexes beyond the edge', () => {
+  it('on the board as printed: the printed courses and their tributaries, and nothing for hexes beyond the edge (prompt 99)', () => {
     expect(drainageCounts({})).toEqual({
-      'white-nile': { need: 35, have: 37 }, // twelve hexes with the Blue Nile, and 25 beyond the board
-      niger: { need: 6, have: 28 }, // five with the Benue, and 23 beyond
+      'white-nile': { need: 35, have: 12 }, // with the Blue Nile
+      niger: { need: 6, have: 5 }, // with the Benue
       ogooue: { need: 10, have: 3 },
       congo: { need: 25, have: 3 },
       cunene: { need: 10, have: 3 },

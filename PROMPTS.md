@@ -631,3 +631,9 @@ please implement river drainage rules
 as a hint on river drainage, please add a diagnostic popup on hover over a river name to say how many hexes are required to be drained, and what the current count is.  That way we can check the calculations.
 
 `Outcome: a mouse resting on a river's name or its number at the mouth brings up "Orange: must drain 14 hexes; 12 connected so far"; a tap pins the panel and a second tap puts it away (a table has no hover). As printed: White Nile 37 of 35 and Niger 28 of 6 (their off-board hexes count), Orange 12 of 14, Congo 3 of 25, Zambezi 3 of 16, Limpopo 2 of 13, Ogooué, Cunene and Rufiji 3 of 10. Scenario 050.`
+
+## 99. 2026-11-23
+
+your nile and niger calculations are wrong.  only count the on-screen printed hexes and the niger has 5 and the nile has 12.
+
+`Outcome: only hexes on the board count toward a river's number: the White Nile has 12 of 35 and the Niger 5 of 6 as printed (a first count had added the manifest's off-board hexes, 25 and 23). Both are now short of their numbers, so the rule applies to them: the Benue beyond its printed end branches (scenarios 043 and 045 roll its two branches). drainage.ts, its test, scenario 050's popup texts, rules.md.`

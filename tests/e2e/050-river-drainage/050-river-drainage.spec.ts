@@ -83,8 +83,8 @@ test.describe('050 - River drainage', () => {
           await expect(popup).toHaveAttribute('data-need', '14');
           await expect(popup).toHaveAttribute('data-have', '12');
         } },
-        { spec: 'Every numbered river tells its own: the Congo 3 of 25; the Nile and the Niger, which run on beyond the board, are past theirs', check: async () => {
-          for (const [river, words] of [['congo', 'Congo: must drain 25 hexes; 3 connected so far'], ['white-nile', 'White Nile: must drain 35 hexes; 37 connected so far'], ['niger', 'Niger: must drain 6 hexes; 28 connected so far']] as const) {
+        { spec: 'Every numbered river tells its own: the Congo 3 of 25; the Nile and the Niger count the hexes printed on the board only, 12 and 5 (prompt 99)', check: async () => {
+          for (const [river, words] of [['congo', 'Congo: must drain 25 hexes; 3 connected so far'], ['white-nile', 'White Nile: must drain 35 hexes; 12 connected so far'], ['niger', 'Niger: must drain 6 hexes; 5 connected so far']] as const) {
             await page.getByTestId(`label-river-${river}`).hover();
             await expect(page.getByTestId(`drainage-popup-${river}`)).toHaveText(words);
           }

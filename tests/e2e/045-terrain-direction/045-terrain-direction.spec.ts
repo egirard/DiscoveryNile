@@ -252,12 +252,13 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await next(page);
     await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
     await expect(page.getByTestId('hex-c3r6')).toHaveAttribute('data-terrain', 'jungle'); // kept while the step waits for the river's dice
-    // The Benue runs out of c3r6 into the Niger, so the next die is where the river comes from: the same numbers.
-    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Where does the river come from?');
+    // The Benue runs out of c3r6 into the Niger, which drains 5 hexes of its 6 as printed (prompt 99): the river may
+    // not rise here, so it branches, and the next die is where its first branch comes from: the same numbers.
+    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Where does the river come from? Roll a D6 for its first branch');
     await expect(page.getByTestId('directions-around')).toHaveAttribute('data-hex', 'c3r6');
 
     await steps.step('river-ways-numbered', {
-      description: 'The next die is a river\'s: where the Benue comes from. The board numbers the six hexes around c3r6 in the same way while it is asked for; the jungle just copied is drawn in the hex',
+      description: 'The next die is a river\'s: where the Benue comes from (its first branch: the Niger is a hex short of its number, so the river may not rise here). The board numbers the six hexes around c3r6 in the same way while it is asked for; the jungle just copied is drawn in the hex',
       verifications: [
         { spec: 'The six numbers are back on the neighbours, none thrown yet, and the board is not dimmed', check: async () => {
           await expect(page.getByTestId('directions-around')).toHaveAttribute('data-rolled', '');
@@ -292,6 +293,14 @@ test.describe('045 - The terrain\'s direction on the board', () => {
       ]
     });
 
+    await next(page);
+    await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
+    // The second branch: a 1 again, the same way, so the two are one river. Its die is played out as the first's was.
+    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('second branch');
+    await page.getByTestId('die-face-1-bottom-1').click();
+    await expect(page.getByTestId('directions-around')).toHaveAttribute('data-rolled', '1');
+    await next(page);
+    await expect(page.getByTestId('reveal-neighbour')).toHaveAttribute('data-valid', 'true');
     await next(page);
     await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
     const rest = await answerAsks(page);
