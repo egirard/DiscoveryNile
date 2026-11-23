@@ -57,12 +57,14 @@
      * asked for, and as it is played out; `rolled` is the number thrown, and `leaving` has them fade as its hex glows.
      */
     around?: { hex: HexId; rolled: number | null; leaving: boolean; ms: number } | null;
+    /** Each numbered river's drainage count (prompt 98), shown when a mouse rests on the river's name. */
+    drained?: Record<string, { need: number; have: number }> | null;
     /** A hex whose terrain is not drawn yet: its direction die is still being played out. */
     veiled?: HexId | null;
     /** The terrain a step held for more dice has already given its hex, drawn until the step is applied. */
     provisional?: { hex: HexId; terrain: Terrain } | null;
   }
-  let { width, height, touch = 44, tokens = [], portChoices = null, onport, mapped = {}, targets = [], caches = [], onhex, publishable = [], onpublish, reveal = null, veiled = null, provisional = null, around = null }: Props = $props();
+  let { width, height, touch = 44, tokens = [], portChoices = null, onport, mapped = {}, targets = [], caches = [], onhex, publishable = [], onpublish, reveal = null, veiled = null, provisional = null, around = null, drained = null }: Props = $props();
   const terrainFor = (h: BoardHex) => (h.id === veiled ? h.terrain : (mapped[h.id]?.terrain ?? (provisional?.hex === h.id ? provisional.terrain : h.terrain)));
 
   /** The window shown: the land's bounding box with an unmarked margin around it for the names at the coast (prompt 53). */
@@ -277,7 +279,7 @@
         onkeydown={(e) => e.key === 'Enter' && onpublish?.(hex)}
       />
     {/each}
-    <BoardFeatures board={rawBoard as RawBoard} {centre} {radius} {upright} {rotated} {under} {over} {portAttrs} part="marks" />
+    <BoardFeatures board={rawBoard as RawBoard} {centre} {radius} {upright} {rotated} {under} {over} {portAttrs} {drained} part="marks" />
     <g class="compass" data-testid="compass" role="img" aria-label="Compass: the directions 1 to 6 around a hex, as a die gives them" transform="translate({compass.x} {compass.y})">
       <polygon class="rose" points={hexPoints(0, 0, radius * 1.1)} />
       {#each DIRECTIONS as d (d)}

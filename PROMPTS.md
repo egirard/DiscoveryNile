@@ -619,3 +619,15 @@ Let's revisit the draw deck and the discard pile.  The cards are smaller than th
 let's render rivers behind the other terrain so that we can see both; when rolling for an adjacent hex to copy terrain out of, let's overlay the numbers on those hexes (fade it in at the start so it isn't jarring, then fade it out after the roll as the target hex glows green if valid or red if invalid); let's use the same number presentation when rolling for a river direction;
 
 `Outcome: rivers, printed and mapped, are drawn under the terrain's symbols, so a hex with both shows both. While a direction die is asked for (the neighbour to copy; where a river comes from, flows on or rises) the six hexes around are numbered on the board, faded in, the board undimmed and the ask clear of them; thrown, the number is marked, and the numbers fade as the hex that way glows green (it serves) or red (it does not). Scenario 045 (three new steps), unit tests in reveal.test.ts; every picture regenerated. With the table's own dice a river's die is not played out.`
+
+## 97. 2026-11-23
+
+please implement river drainage rules
+
+`Outcome: the Drainage Basin Rule is played (RQ-21, scenario 050 with prompt 98): a river short of the number at its mouth may not end in a new hex while it has somewhere to come from; with two ways or more it branches (a die a branch; one may end, not both; the same way twice is one river), with one way it takes it without a die, with none it ends. A lake or swamp at an unsatisfied river's end, or one a river runs into and none out of, with one to six unexplored hexes beside it, sends the river on through whichever of them is mapped. The count is made from the map by features/map/drainage.ts; unit tests in drainage.test.ts and rivers.test.ts.`
+
+## 98. 2026-11-23
+
+as a hint on river drainage, please add a diagnostic popup on hover over a river name to say how many hexes are required to be drained, and what the current count is.  That way we can check the calculations.
+
+`Outcome: a mouse resting on a river's name or its number at the mouth brings up "Orange: must drain 14 hexes; 12 connected so far"; a tap pins the panel and a second tap puts it away (a table has no hover). As printed: White Nile 37 of 35 and Niger 28 of 6 (their off-board hexes count), Orange 12 of 14, Congo 3 of 25, Zambezi 3 of 16, Limpopo 2 of 13, Ogooué, Cunene and Rufiji 3 of 10. Scenario 050.`

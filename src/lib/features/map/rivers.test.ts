@@ -161,3 +161,57 @@ describe('water hexes, cataracts and peaks', () => {
     expect(dice(rngFromSeed(77), 1).values[0]).toBe(a.result.rolls[0].value);
   });
 });
+
+describe('the Drainage Basin Rule in a new hex (Rules: Drainage Basin Rule; prompt 97)', () => {
+  // A river is known to flow out of H to the south-west (direction 4): the hex there has a river coming from H.
+  const downstream = (have: number, need: number): HexKnowledge => ({ ...mapped('veldt', course({ in: [opposite(4)], out: 4 })), basin: { name: 'Congo', need, have } });
+  const land = mapped('veldt');
+  it('lets the river end once the number is reached, this hex counted', () => {
+    // 24 hexes and this one make 25: a 2 points at mapped land, and the river rises here.
+    const r = resolveWater(rngFromSeed(seedFor([2, 6])), H, 'veldt', knowing({ 4: downstream(24, 25), 2: land }));
+    expect(r.result.river).toMatchObject({ in: [], out: 4, source: true });
+    expect(r.result.notes[0]).toBe('the river rises here: nothing for it to come from in direction 2');
+  });
+  it('short of the number it may not end: it branches in two, and a branch that finds nothing ends while the other goes on', () => {
+    // 3 of 25. First branch a 2 (mapped land: it ends); the second may not end: a 2 again is refused, a 5 is unexplored.
+    const r = resolveWater(rngFromSeed(seedFor([2, 2, 5, 6])), H, 'veldt', knowing({ 4: downstream(3, 25), 2: land }));
+    expect(r.result.river).toMatchObject({ in: [5], out: 4, source: false });
+    expect(r.result.rolls.map((x) => x.value).slice(0, 3)).toEqual([2, 2, 5]);
+    expect(r.result.notes[0]).toBe('the Congo drains 4 of 25 hexes, so the river may not rise here and branches: the first branch ends (nothing in direction 2), the second comes from the unexplored hex in direction 5 (not 2)');
+  });
+  it('two branches that find their ways are two rivers into the hex; the same way twice is one', () => {
+    const two = resolveWater(rngFromSeed(seedFor([1, 5, 6])), H, 'veldt', knowing({ 4: downstream(3, 25) }));
+    expect(two.result.river).toMatchObject({ in: [1, 5], out: 4, source: false });
+    expect(two.result.notes[0]).toContain('one branch comes from the unexplored hex in direction 1, the other from the unexplored hex in direction 5');
+    const one = resolveWater(rngFromSeed(seedFor([1, 1, 6])), H, 'veldt', knowing({ 4: downstream(3, 25) }));
+    expect(one.result.river).toMatchObject({ in: [1], out: 4 });
+    expect(one.result.notes[0]).toContain('both branches come from the unexplored hex in direction 1, one river');
+    // The first found its way, so the second may end.
+    const ended = resolveWater(rngFromSeed(seedFor([1, 2, 6])), H, 'veldt', knowing({ 4: downstream(3, 25), 2: land }));
+    expect(ended.result.river).toMatchObject({ in: [1], out: 4 });
+    expect(ended.result.notes[0]).toContain('one branch comes from the unexplored hex in direction 1, the other ends');
+  });
+  it('with one way only it takes it without a die, and with none it ends regardless', () => {
+    const around = { 1: land, 2: land, 3: land, 5: land, 6: land };
+    const only = resolveWater(rngFromSeed(seedFor([6])), H, 'veldt', knowing({ ...around, 4: downstream(3, 25), 5: blank }));
+    expect(only.result.river).toMatchObject({ in: [5], out: 4, source: false });
+    expect(only.result.rolls.map((x) => x.label)).toEqual(['cataract?']);
+    expect(only.result.notes[0]).toBe('the Congo drains 4 of 25 hexes, so the river may not rise here: it comes from the unexplored hex in direction 5, the only way');
+    const none = resolveWater(rngFromSeed(seedFor([3, 6])), H, 'veldt', knowing({ ...around, 4: downstream(3, 25) }));
+    expect(none.result.river).toMatchObject({ in: [], out: 4, source: true });
+    expect(none.result.notes[0]).toContain('but there is nowhere for it to come from');
+  });
+  it('a lake the river must be carried on from is a river flowing out of the new hex into it, once, however many of its hexes touch', () => {
+    const lake: HexKnowledge = { ...mapped('lake'), needsContinuation: true, basin: { name: 'Congo', need: 25, have: 9 } };
+    // The lake lies in directions 3 and 4: one river out of H, toward the first of them, and it comes from elsewhere.
+    const r = resolveWater(rngFromSeed(seedFor([1, 6, 6])), H, 'veldt', knowing({ 3: lake, 4: lake }));
+    expect(r.result.terrain).toBe('veldt');
+    expect(r.result.river).toMatchObject({ out: 3, source: false });
+    expect(r.result.river!.in).not.toContain(4);
+  });
+  it('a lake a river runs into and none out of sends its river on through the new hex', () => {
+    const lake: HexKnowledge = { ...mapped('lake'), spills: true };
+    const r = resolveWater(rngFromSeed(seedFor([5, 6])), H, 'veldt', knowing({ 2: lake }));
+    expect(r.result.river).toMatchObject({ in: [2], out: 5 });
+  });
+});

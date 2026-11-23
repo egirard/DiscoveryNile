@@ -44,7 +44,8 @@ test.describe('028 - Epic transits', () => {
       'The first explorer to cross the continent on one of four crossings (Khartoum to Cape Colony, to the east coast, to the west coast; or coast to coast) earns a bonus of one point for every hex of his route he then publishes; the second explorer on a different route earns half a point per hex, the third a third, the fourth a quarter. The pre-printed hexes at the north-east edge may not be used. The crossing is recognised the moment the expedition steps onto the far port, and the bonus is paid hex by hex at publication.'
     );
 
-    // Seed 43: bottom-1 lands at Mombasa and walks to Khartoum in twenty rounds. The trek was played in advance with
+    // Seed 43: bottom-1 lands at Mombasa and walks to Khartoum in fifteen rounds. The trek is played in advance by `bun run fixtures:trek` (src/lib/docs/trek.test.ts,
+    // again whenever a rule changes what the seed's dice make of the way, as the Drainage Basin Rule did, prompt 97) with
     // natives, hunting, sickness and oasis dice scripted (sixes find nobody and feed the hunters' share; ones mean
     // recovery) and is replayed from trek.json through the table's event log, up to the last step onto Khartoum. Since
     // prompt 43 an expedition carries overland only what its bearers can, so the trek sets out with sixteen bearers and

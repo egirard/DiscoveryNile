@@ -24,8 +24,18 @@ export interface HexKnowledge {
   /** Mapped in play (as opposed to blank). Pre-printed hexes count as mapped. */
   mapped: boolean;
   river: RiverCourse | null;
-  /** A pre-printed river end whose continuation has not been mapped yet. */
+  /**
+   * A river is known to flow into this hex from whichever hex is mapped beside it: a pre-printed river end whose
+   * continuation has not been mapped yet, or a lake or swamp the Drainage Basin Rule carries the river on from.
+   */
   needsContinuation: boolean;
+  /** The numbered river whose mouth this hex is connected to, with its number and the hexes counted so far (drainage.ts). */
+  basin?: { name: string; need: number; have: number; has?: (id: HexId) => boolean } | null;
+  /**
+   * A lake or swamp a river runs into and none out of, with few unexplored hexes left beside it (Drainage Basin
+   * Rule): the river is known to flow on out of it through whichever of them is mapped.
+   */
+  spills?: boolean;
 }
 
 export type Knowledge = (id: HexId) => HexKnowledge | null; // null: not on the board
@@ -115,16 +125,26 @@ export function resolveWater(rng: RngState, id: HexId, terrain: Terrain, know: K
     const n = nb(d);
     if (!n) continue;
     const back = opposite(d);
+    // A body of water the river must be carried on from or out of touches the new hex along one side or several:
+    // one river, by the first of its hexes met.
+    const lake = isWater(n.terrain);
     if (n.river?.in.includes(back)) outflows.push(d);
-    else if (n.needsContinuation) outflows.push(d);
+    else if (n.needsContinuation && !(lake && outflows.some((o) => isWater(nb(o)!.terrain) && nb(o)!.needsContinuation))) outflows.push(d);
     if (n.river?.out === back) inflows.push(d);
+    else if (n.spills && lake && !inflows.some((o) => nb(o)!.spills)) inflows.push(d);
   }
   const candidate = (d: Direction): boolean => {
     const n = nb(d);
     if (!n) return false;
     if (!n.mapped) return terrain !== 'desert'; // rivers cross desert only to explored neighbours
-    return isWater(n.terrain) && !outflows.includes(d) && !inflows.includes(d);
+    // Not the water the river already runs to or from here: that would have it flow uphill.
+    return isWater(n.terrain) && !outflows.includes(d) && !inflows.includes(d) && !n.needsContinuation && !n.spills;
   };
+  // The Drainage Basin Rule: until the number at the mouth is reached (this hex counted), the river may not end here.
+  const basin = outflows.map((d) => nb(d)!.basin).find((b) => b) ?? null;
+  // A printed river's last hex, itself unexplored, is counted already.
+  const reached = basin ? basin.have + (basin.has?.(id) ? 0 : 1) : 0;
+  const unsatisfied = basin !== null && reached < basin.need;
 
   let river: RiverCourse | null = null;
   if (outflows.length >= 2) {
@@ -140,13 +160,51 @@ export function resolveWater(rng: RngState, id: HexId, terrain: Terrain, know: K
       river = { in: inflows, out, source: false, cataract: false, waterfallFeet: null };
       notes.push('the rivers connect');
     } else {
-      const d = roll('where the river comes from', { what: 'Where does the river come from? Roll a D6', hint: 'water or unexplored country that way, else it rises here', label: 'Comes from', result: ([x]) => (candidate(x as Direction) ? `=> Direction ${x}` : `=> Nothing in direction ${x}: the river rises here`) }) as Direction;
-      if (candidate(d)) {
-        river = { in: [d], out, source: false, cataract: false, waterfallFeet: null };
-        notes.push(`the river comes from the ${nb(d)!.mapped ? 'water' : 'unexplored hex'} in direction ${d}`);
+      const ways = DIRECTIONS.filter(candidate);
+      const from = (d: Direction) => `the ${nb(d)!.mapped ? 'water' : 'unexplored hex'} in direction ${d}`;
+      const drained = basin ? `the ${basin.name} drains ${reached} of ${basin.need} hexes` : '';
+      if (!unsatisfied || ways.length === 0) {
+        const d = roll('where the river comes from', { what: 'Where does the river come from? Roll a D6', hint: 'water or unexplored country that way, else it rises here', label: 'Comes from', result: ([x]) => (candidate(x as Direction) ? `=> Direction ${x}` : `=> Nothing in direction ${x}: the river rises here`) }) as Direction;
+        if (candidate(d)) {
+          river = { in: [d], out, source: false, cataract: false, waterfallFeet: null };
+          notes.push(`the river comes from ${from(d)}`);
+        } else {
+          river = { in: [], out, source: true, cataract: false, waterfallFeet: null };
+          notes.push(`the river rises here: nothing for it to come from in direction ${d}${unsatisfied ? ` (${drained}, but there is nowhere for it to come from)` : ''}`);
+        }
+      } else if (ways.length === 1) {
+        // It may not end, and there is one way only: no die (Rules: Drainage Basin Rule).
+        river = { in: [ways[0]], out, source: false, cataract: false, waterfallFeet: null };
+        notes.push(`${drained}, so the river may not rise here: it comes from ${from(ways[0])}, the only way`);
       } else {
-        river = { in: [], out, source: true, cataract: false, waterfallFeet: null };
-        notes.push(`the river rises here: nothing for it to come from in direction ${d}`);
+        // It may not end here, so it branches in two: either branch may end, not both; two that come the same way are one.
+        const a = roll('where the first branch comes from', { what: 'Where does the river come from? Roll a D6 for its first branch', hint: `${drained}, so it branches: water or unexplored country that way, else this branch ends`, label: 'First branch', result: ([x]) => (candidate(x as Direction) ? `=> Direction ${x}` : `=> Nothing in direction ${x}: this branch ends`) }) as Direction;
+        const first = candidate(a) ? a : null;
+        let second: Direction | null = null;
+        const passed: Direction[] = [];
+        if (first !== null) {
+          const b = roll('where the second branch comes from', { what: 'Where does the river come from? Roll a D6 for its second branch', hint: 'water or unexplored country that way, else this branch ends', label: 'Second branch', result: ([x]) => (x === first ? `=> Direction ${x} too: the branches are one` : candidate(x as Direction) ? `=> Direction ${x}` : `=> Nothing in direction ${x}: this branch ends`) }) as Direction;
+          second = candidate(b) ? b : null;
+        } else {
+          for (let i = 0; i < 12 && second === null; i++) {
+            const b = roll('where the second branch comes from', { what: 'Where does the river come from? Roll a D6 for its second branch', hint: 'the first ended, so this one may not: water or unexplored country that way, else roll again', label: 'Second branch', result: ([x]) => (candidate(x as Direction) ? `=> Direction ${x}` : `=> Not in direction ${x}. Roll a D6 again.`) }) as Direction;
+            if (candidate(b)) second = b;
+            else passed.push(b);
+          }
+          if (second === null) second = ways[0];
+        }
+        const ins = [...new Set([first, second].filter((d): d is Direction => d !== null))];
+        river = { in: ins, out, source: false, cataract: false, waterfallFeet: null };
+        notes.push(
+          `${drained}, so the river may not rise here and branches: ` +
+            (ins.length === 2
+              ? `one branch comes from ${from(ins[0])}, the other from ${from(ins[1])}`
+              : first !== null && second === first
+                ? `both branches come from ${from(first)}, one river`
+                : first === null
+                  ? `the first branch ends (nothing in direction ${a}), the second comes from ${from(second!)}${passed.length ? ` (not ${passed.join(', ')})` : ''}`
+                  : `one branch comes from ${from(first)}, the other ends`)
+        );
       }
     }
   } else if (inflows.length) {

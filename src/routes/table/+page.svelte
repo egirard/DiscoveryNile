@@ -24,6 +24,7 @@
   import Card from '$features/cards/Card.svelte';
   import DonationCards from '$features/cards/DonationCards.svelte';
   import DeckStack from '$features/cards/DeckStack.svelte';
+  import { drainageCounts } from '$features/map/drainage';
   import CardFlight from '$features/cards/CardFlight.svelte';
   import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
@@ -855,7 +856,7 @@
   data-mm-per-px={k}
 >
   <div class="board" data-testid="board" data-e2e-fit style="inset: {inset.top}px {inset.right}px {inset.bottom}px {inset.left}px">
-    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
+    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} drained={drainageCounts(gameState.map)} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
   </div>
 
   {#if canStart}

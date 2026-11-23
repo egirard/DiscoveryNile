@@ -5,6 +5,7 @@ import type { Roll } from '$features/map/generate';
 import { BOARD, hexAt, isLand, type Terrain } from '$features/map/manifest';
 import { generateTerrain, lostCheck, terrainLookup, terrainName } from '$features/map/generate';
 import { directionTo, neighbours, opposite, type Direction, type HexId } from '$features/map/hex';
+import { basins, spilling } from '$features/map/drainage';
 import { PEAK_POINTS, printedCourse, recordStanding, resolveWater, riverDirection, isWater, type HexKnowledge, type RiverCourse } from '$features/map/rivers';
 import { RIVERS } from '$features/map/manifest';
 import { currentExplorer, replaceExplorer } from '$features/turn/reducer';
@@ -57,12 +58,21 @@ function needsContinuation(state: GameState, id: HexId): boolean {
 }
 
 export function knowledgeOf(state: GameState): (id: HexId) => HexKnowledge | null {
+  // The Drainage Basin Rule (drainage.ts): which numbered river each hex is connected to and how far it is drained,
+  // the water a river must be carried on from, and the water a river must flow on out of.
+  const numbered = basins(state.map);
+  const spills = spilling(state.map, numbered);
+  const basinOf = (id: HexId) => {
+    const b = numbered.find((x) => x.hexes.has(id));
+    return b ? { name: b.name, need: b.need, have: b.have, has: (h: HexId) => b.hexes.has(h) } : null;
+  };
+  const forced = (id: HexId) => numbered.some((b) => b.forcing.has(id));
   return (id) => {
     if (!isLand(id)) return null;
     const m = state.map[id];
-    if (m) return { terrain: m.terrain, mapped: true, river: m.river, needsContinuation: false };
+    if (m) return { terrain: m.terrain, mapped: true, river: m.river, needsContinuation: forced(id), basin: basinOf(id), spills: spills.has(id) };
     const printed = hexAt(id)!.terrain;
-    if (printed) return { terrain: printed, mapped: true, river: printedCourse(id), needsContinuation: needsContinuation(state, id) };
+    if (printed) return { terrain: printed, mapped: true, river: printedCourse(id), needsContinuation: needsContinuation(state, id) || forced(id), basin: basinOf(id), spills: false };
     return { terrain: null, mapped: false, river: null, needsContinuation: false };
   };
 }
