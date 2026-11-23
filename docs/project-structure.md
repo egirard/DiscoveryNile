@@ -37,7 +37,7 @@ The canonical layout of a project built from this template. Directories arrive s
 │   ├── app.d.ts
 │   ├── routes/
 │   │   ├── +layout.ts              # prerender = true, ssr = false
-│   │   ├── +page.svelte            # lobby
+│   │   ├── +page.ts                # the root opens the table
 │   │   ├── table/+page.svelte      # shared board
 │   │   └── hand/+page.svelte       # phone private view
 │   └── lib/

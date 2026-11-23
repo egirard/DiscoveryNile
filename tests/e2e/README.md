@@ -4,7 +4,7 @@ Each directory is one numbered scenario: a spec, committed baseline screenshots,
 
 | # | Scenario | Proves |
 |---|---|---|
-| 001 | [App shell and seats](001-app-shell-and-seats/README.md) | The table loads with six seats and a status line beside the north-west gear (the build's git id and date, the diagnostics capture, an update waiting); a player takes the bottom seat, gives it up by its player icon or the cancel beside it and takes it again; it survives a reload |
+| 001 | [App shell and seats](001-app-shell-and-seats/README.md) | The site's root opens the table, which loads with six seats and a status line beside the north-west gear (the build's git id and date, the diagnostics capture, an update waiting); a player takes the bottom seat, gives it up by its player icon or the cancel beside it and takes it again; it survives a reload |
 | 002 | [Phone takes a seat](002-phone-takes-a-seat/README.md) | A phone opens a seat's QR link, takes the seat through the relay, and sees its private view; the table shows only the public rail |
 | 003 | [Africa board and six seats](003-africa-board-and-six-seats/README.md) | The hex map of Africa with its thirteen ports fills the table between six seat rails; taking a seat leaves the board unchanged; it survives a reload |
 | 004 | [Known Africa](004-known-africa/README.md) | The pre-printed periphery of 1820 is drawn: terrain symbols (veldt a V with a stem), the printed rivers with drainage numbers, the printed cataract as one hatch across its river, and each port a brown square set toward the sea; the interior stays blank; the board carries the corrections saved from the map editor, Zanzibar one hex west |

@@ -6,14 +6,20 @@ test.describe('001 - App shell and seats', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'App shell and seats',
-      'The table opens with six seats: two on each long edge, one on each short edge. A player at the bottom edge takes a seat; the rail shows them, faces them, and is still there after the table reloads. Before the game starts the player icon gives the seat up again, as does the cancel beside it (prompt 63).'
+      'The site\'s root is the table itself (prompt 93). The table opens with six seats: two on each long edge, one on each short edge. A player at the bottom edge takes a seat; the rail shows them, faces them, and is still there after the table reloads. Before the game starts the player icon gives the seat up again, as does the cancel beside it (prompt 63).'
     );
 
-    await page.goto('/table/?new=1&gameId=ABCDE&seed=1234');
+    // The root has no page of its own: it opens the table, the address's query with it.
+    await page.goto('/?new=1&gameId=ABCDE&seed=1234');
+    await page.waitForURL(/\/table\/\?/);
 
     await steps.step('empty-table', {
       description: 'The table shows six empty seats around the board',
       verifications: [
+        { spec: 'The site\'s root opened the table: the address is the table\'s, and no lobby stands before it', check: async () => {
+          expect(new URL(page.url()).pathname).toBe('/table/');
+          await expect(page.getByTestId('lobby')).toHaveCount(0);
+        } },
         { spec: 'Six seat rails are visible: two on each long edge, one on each short edge', check: async () => {
           await expect(page.locator('[data-testid^="seat-rail-"]')).toHaveCount(6);
         } },

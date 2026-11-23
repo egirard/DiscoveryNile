@@ -67,7 +67,7 @@ The following is the shape every Tabletop project converges on. A project does n
 ┌──────────────────────────────── browser (table) ────────────────────────────────┐
 │                                                                                  │
 │   routes/                                                                        │
-│     /            lobby: seats, QR codes, start                                   │
+│     /            opens the table (no lobby)                                      │
 │     /table       the shared board (the main screen)                              │
 │     /hand        a phone's private view for one seat                             │
 │     /editor      the map editor, a developer's tool (docs/diagnostics.md)        │
