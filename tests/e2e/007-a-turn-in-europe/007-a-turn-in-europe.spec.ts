@@ -37,7 +37,7 @@ test.describe('007 - A turn in Europe', () => {
         { spec: 'The current seat holds six cards and the other five; the draw pile is 37', check: async () => {
           await expect(page.getByTestId(`hand-${first}`)).toHaveAttribute('data-count', '6');
           await expect(page.getByTestId(`hand-${second}`)).toHaveAttribute('data-count', '5');
-          await expect(page.getByTestId('deck-draw')).toHaveAttribute('data-count', '37');
+          await expect(page.getByTestId('deck')).toHaveAttribute('data-count', '37');
         } },
         { spec: 'The cards wait in full at each edge: six at the first seat\'s, the sixth the card its turn drew, five at the other\'s (prompt 44)', check: async () => {
           const s = await state(page);
@@ -100,7 +100,7 @@ test.describe('007 - A turn in Europe', () => {
           await expect(page.getByTestId(`turn-marker-${second}`)).toHaveAttribute('data-current', 'true');
           await expect(page.getByTestId(`hand-${second}`)).toHaveAttribute('data-count', '6');
           await expect(page.getByTestId(`hand-${first}`)).toHaveAttribute('data-count', '6');
-          await expect(page.getByTestId('deck-draw')).toHaveAttribute('data-count', '36');
+          await expect(page.getByTestId('deck')).toHaveAttribute('data-count', '36');
         } },
         { spec: 'No roll for first player is at either rail now; the hourglass moved with the marker', check: async () => {
           await expect(page.locator('[data-testid^="roll-first-player-"]')).toHaveCount(0);
@@ -128,7 +128,8 @@ test.describe('007 - A turn in Europe', () => {
             expect(s.deck!.discard).toContain(id);
             await expect(page.getByTestId(`card-${id}-${first}`)).toHaveCount(0);
           }
-          await expect(page.getByTestId('deck-discard')).toHaveAttribute('data-count', String(s.deck!.discard.length));
+          // The discards are not shown on the table (prompt 95): they go back under the deck.
+          await expect(page.getByTestId('deck-discard')).toHaveCount(0);
         } }
       ]
     });

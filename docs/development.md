@@ -130,6 +130,7 @@ So the cheap path is: `bun run verify:change` once with everything staged, then 
 | `VITE_DICECAM_URL` | The dicecam engine the table loads as a worker for physical dice (see [dicecam.md](dicecam.md)): WebCamTool's hosted `dicecam/engine.js` for the deployed table and the dev server, `/dicecam-stub.worker.js` (a stand-in that the scenario speaks for) in E2E builds; unset, the table offers only the faces to tap |
 | `VITE_AUTO_END_TURN` | `false` keeps the table from ending the turn of an expedition that is out of moves (set in `build:e2e`; default on; `?auto-end=0\|1` overrides it) |
 | `VITE_TERRAIN_REVEAL_MS` | How long each phase of the terrain's direction played out on the board stands (default 700; 0 in `build:e2e` plays nothing; `?terrain-reveal=<ms>\|hold` overrides it) |
+| `VITE_CARD_FLIGHT_MS` | How long a card drawn flies from the deck to its player (default 900; 0 in `build:e2e`, where no card flies; `?card-flight=<ms>` overrides it and `?card-flight=hold:<t>` stops every card at moment t of its flight, as scenario 049 does) |
 | `VITE_FIRST_PLAYER_PAUSE_MS` | How long the decided roll for first player stands at the stations before play begins (default 3000; 0 in E2E builds, where scenarios 006 and 037 hold it with `?first-player-pause=hold` and begin play themselves) |
 | `VITE_DIAG_URL` | Diagnostics capture server (dev builds only; `bun run dev` defaults it to `http://127.0.0.1:3002`) |
 | `VITE_GIT_HASH` | Build marker shown in the UI footer; `e2e-test-commit` in scenarios |

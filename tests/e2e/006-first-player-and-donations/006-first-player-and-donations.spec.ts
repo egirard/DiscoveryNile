@@ -125,8 +125,8 @@ test.describe('006 - First player and donations', () => {
           await expect(page.getByTestId(`hand-${first}`)).toHaveAttribute('data-count', '6');
           await expect(page.getByTestId(`hand-${second}`)).toHaveAttribute('data-count', '5');
           await expect(page.locator('[data-testid^="card-"]')).toHaveCount(11);
-          await expect(page.getByTestId('deck-draw')).toHaveAttribute('data-count', '37');
-          await expect(page.getByTestId('deck-discard')).toHaveAttribute('data-count', '0');
+          await expect(page.getByTestId('deck')).toHaveAttribute('data-count', '37');
+          expect(state.deck!.discard).toEqual([]);
           await expect(page.getByTestId('start-game')).toHaveCount(0);
         } },
         { spec: 'Every card is one of the 48 and no card is in two places', check: async () => {

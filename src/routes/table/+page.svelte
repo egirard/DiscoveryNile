@@ -24,6 +24,8 @@
   import Card from '$features/cards/Card.svelte';
   import DonationCards from '$features/cards/DonationCards.svelte';
   import DeckStack from '$features/cards/DeckStack.svelte';
+  import CardFlight from '$features/cards/CardFlight.svelte';
+  import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
   import TurnControls from '$features/turn/TurnControls.svelte';
   import MovePrompt from '$features/turn/MovePrompt.svelte';
@@ -425,12 +427,43 @@
     endingItself = null;
     if (seat && outOfMoves(gameState) === seat.id) void endTurn(seat);
   });
+  // Cards drawn fly from the deck to the player who drew them (prompt 95): each flight a card in the air, and while
+  // any is on its way to a seat the cards it stands for wait unseen at that seat's edge.
+  const CARD_FLIGHT = flightSetting(typeof location === 'undefined' ? '' : location.search, import.meta.env.VITE_CARD_FLIGHT_MS);
+  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number }
+  let flights = $state<Flight[]>([]);
+  let flightId = 0;
+  const landing = $derived(new Set(flights.map((f) => f.seat)));
+  const centreOf = (el: Element | null): (TablePoint & { width: number }) | null => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width === 0 ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width };
+  };
+  async function flyCards(drawn: ReturnType<typeof cardsDrawn>) {
+    if (CARD_FLIGHT.ms === 0 || drawn.length === 0) return;
+    // The seats flown to are marked at once, so their cards are not seen before the first card lands.
+    const marks = drawn.map((d) => ({ id: ++flightId, seat: d.seat, from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, width: 0, facing: 0, delay: 0 }));
+    flights = [...flights, ...marks];
+    await tick();
+    const deck = centreOf(document.querySelector('[data-testid="deck"]'));
+    const made: Flight[] = [];
+    for (const d of drawn) {
+      const seat = seats.find((s) => s.id === d.seat);
+      // In front of the player: where the cards will be shown, or the seat's rail when another panel has the edge.
+      const to = centreOf(document.querySelector(`[data-testid="${d.kind === 'disaster' ? 'disaster-edge' : 'donations'}-${d.seat}"]`)) ?? centreOf(document.querySelector(`[data-testid="seat-rail-${d.seat}"]`));
+      if (!deck || !seat || !to) continue;
+      for (let i = 0; i < Math.min(d.count, MOST_FLIGHTS); i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width: deck.width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS });
+    }
+    const placeholders = new Set(marks.map((m) => m.id));
+    flights = [...flights.filter((f) => !placeholders.has(f.id)), ...made];
+  }
   let lastSeen: GameState | null = null;
   $effect(() => {
     const now = gameState;
     const before = lastSeen;
     lastSeen = now;
     if (!before || before === now) return;
+    void flyCards(cardsDrawn(before, now));
     playReveal(revealSteps(before, now));
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -854,14 +887,18 @@
       <FirstPlayerRoll seat={r.seat.id} values={r.values} winner={r.winner} decided={r.decided} />
       {#if r.decided && unseenAt(r.seat.id).length}
         <!-- The hand dealt, in full under the roll (prompt 44), while the table stands still. -->
-        <DonationCards seat={r.seat.id} ids={unseenAt(r.seat.id)} ontake={() => takeCards(r.seat.id)} />
+        <div class="landing" data-landing={landing.has(r.seat.id)}>
+          <DonationCards seat={r.seat.id} ids={unseenAt(r.seat.id)} ontake={() => takeCards(r.seat.id)} />
+        </div>
       {/if}
     </EdgePanel>
   {/each}
   {#each donationPanels as seat (seat.id)}
-    <EdgePanel {seat} {viewport} inset={railDepth + target * 0.4} testid="donations-edge-{seat.id}">
-      <DonationCards seat={seat.id} ids={unseenAt(seat.id)} ontake={() => takeCards(seat.id)} />
-    </EdgePanel>
+    <div class="landing" data-landing={landing.has(seat.id)}>
+      <EdgePanel {seat} {viewport} inset={railDepth + target * 0.4} testid="donations-edge-{seat.id}">
+        <DonationCards seat={seat.id} ids={unseenAt(seat.id)} ontake={() => takeCards(seat.id)} />
+      </EdgePanel>
+    </div>
   {/each}
   {#if physical && diceTray}
     <div class="dock-area" data-testid="dicecam-place" data-centred={dockPlace.centred} data-raised={dockPlace.centred || (manual && Boolean(awaiting))} data-faded={Boolean(reveal) && dockPlace.centred} style="left:{dockPlace.x}px; top:{dockPlace.y}px; width:{dockW}px; height:{dockH}px; rotate:{dockPlace.rotation}deg">
@@ -901,9 +938,11 @@
 
   {#if disasterShown}
     <div class="scrim" data-testid="disaster-scrim" aria-hidden="true"></div>
-    <EdgePanel seat={disasterShown.seat} {viewport} inset={railDepth + target * 0.4} testid="disaster-edge-{disasterShown.seat.id}" raised>
-      <DisasterCard seat={disasterShown.seat.id} card={disasterShown.card} applies={disasterShown.applies} onface={() => game?.append('disaster/faced', { seat: disasterShown!.seat.id })} />
-    </EdgePanel>
+    <div class="landing" data-landing={landing.has(disasterShown.seat.id)}>
+      <EdgePanel seat={disasterShown.seat} {viewport} inset={railDepth + target * 0.4} testid="disaster-edge-{disasterShown.seat.id}" raised>
+        <DisasterCard seat={disasterShown.seat.id} card={disasterShown.card} applies={disasterShown.applies} onface={() => game?.append('disaster/faced', { seat: disasterShown!.seat.id })} />
+      </EdgePanel>
+    </div>
   {/if}
   {#if facingNatives}
     <EdgePanel seat={facingNatives.seat} {viewport} inset={railDepth + target * 0.4} testid="policy-edge-{facingNatives.seat.id}">
@@ -954,9 +993,14 @@
 
   {#if gameState.deck}
     <div class="deck-area" data-e2e-fit>
-      <DeckStack deck={gameState.deck} />
+      <DeckStack count={gameState.deck.draw.length} />
     </div>
   {/if}
+  {#each flights as f (f.id)}
+    {#if f.width > 0}
+      <CardFlight seat={f.seat} from={f.from} to={f.to} width={f.width} facing={f.facing} ms={CARD_FLIGHT.ms} delay={f.delay} hold={CARD_FLIGHT.hold} onland={() => (flights = flights.filter((x) => x.id !== f.id))} />
+    {/if}
+  {/each}
 
   <!-- A seat's span: its share of the edge, less the gap at each end along the long edges and less a rail's depth at each end along the short ones, so the corners belong to the long edges' rails; an even number of pixels keeps the centred content on whole pixels. -->
   {#each shownSeats as seat (seat.id)}
@@ -1207,6 +1251,13 @@
     text-align: center;
   }
   /* The piles sit in the sea at the board's top-right corner, inside the rails, where no seat's rail reaches. */
+  /* Cards on their way from the deck (prompt 95): the panel that will show them keeps its place, unseen, until they land. */
+  .landing {
+    display: contents;
+  }
+  .landing[data-landing='true'] {
+    visibility: hidden;
+  }
   .deck-area {
     position: absolute;
     right: calc(var(--inset-right) + var(--gap));

@@ -1,64 +1,51 @@
 <script lang="ts">
-  // The draw pile and the discard pile on the shared board: stacks whose thickness and tally marks
-  // can be read from any seat; the exact count is also given as a small number.
-  import type { DeckState } from '$lib/game/state';
+  // The draw pile on the shared board (PROMPTS.md, prompt 95): a deck of cards lying face down, the size of a card
+  // in the hand, its back the one in static/DisasterCard.webp. Nothing in the game turns on how many cards are left,
+  // so no number is shown: the pile is as thick as the deck is deep, a card edge showing for every few cards, and an
+  // empty outline when the last card has gone. The discards are not shown at all; they go back under the deck.
+  import CardBack from './CardBack.svelte';
 
   interface Props {
-    deck: DeckState;
+    /** Cards left to draw. */
+    count: number;
   }
-  let { deck }: Props = $props();
-  const layers = (n: number) => Math.min(6, Math.ceil(n / 8));
+  let { count }: Props = $props();
+  /** Card edges showing under the top card: one for every five cards, twelve at most. */
+  const edges = $derived(Math.min(12, Math.ceil(count / 5)));
 </script>
 
-<div class="piles" data-testid="deck" aria-label="Draw pile {deck.draw.length} cards, discard pile {deck.discard.length} cards">
-  <div class="pile draw" data-testid="deck-draw" data-count={deck.draw.length}>
-    {#each Array(layers(deck.draw.length)) as _, i (i)}
-      <span class="layer" style="--i:{i}"></span>
+<div class="deck" data-testid="deck" data-count={count} data-edges={edges} aria-label={count ? 'The deck of cards' : 'The deck is empty'}>
+  {#if count === 0}
+    <span class="empty"></span>
+  {:else}
+    {#each Array(edges) as _, i (i)}
+      <span class="edge" style="--i:{edges - i}"></span>
     {/each}
-    <span class="count">{deck.draw.length}</span>
-  </div>
-  <div class="pile discard" data-testid="deck-discard" data-count={deck.discard.length}>
-    {#each Array(layers(deck.discard.length)) as _, i (i)}
-      <span class="layer" style="--i:{i}"></span>
-    {/each}
-    <span class="count">{deck.discard.length}</span>
-  </div>
+    <span class="top" data-testid="deck-top"><CardBack /></span>
+  {/if}
 </div>
 
 <style>
-  .piles {
-    display: flex;
-    gap: calc(var(--target) * 0.5);
-  }
-  .pile {
+  .deck {
     position: relative;
-    width: calc(var(--target) * 1.15);
-    height: calc(var(--target) * 1.6);
+    width: var(--card-w, calc(var(--target) * 3));
+    aspect-ratio: 801 / 541;
   }
-  .layer {
+  .edge,
+  .top,
+  .empty {
     position: absolute;
     inset: 0;
-    translate: calc(var(--i) * -2px) calc(var(--i) * -2px);
-    border-radius: 6px;
-    border: 2px solid var(--ink);
-    background: var(--paper);
+    border-radius: 5%/7.5%;
     box-sizing: border-box;
   }
-  .draw .layer {
-    background: #c9a24a;
+  /* Each card under the top one shows a sliver of its edge down and to the right: the pile's thickness. */
+  .edge {
+    translate: calc(var(--i) * 1.5px) calc(var(--i) * 1.5px);
+    background: #d9c79a;
+    border: 1px solid #4a3c22;
   }
-  .discard .layer {
-    background: #b9b09a;
-  }
-  .count {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    font-family: 'Nile Sans', 'DejaVu Sans', sans-serif;
-    font-weight: 700;
-    font-size: calc(var(--target) * 0.35);
-    color: var(--ink);
-    translate: -5px -5px;
+  .empty {
+    border: 2px dashed color-mix(in srgb, var(--paper) 50%, transparent);
   }
 </style>
