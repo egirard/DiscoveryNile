@@ -1,7 +1,7 @@
 // Movement rates and passability by mode of travel (rules §7.1), as pure functions.
 import type { Chart } from '$features/expedition/prices';
 import type { Sickness } from '$lib/game/state';
-import { capacity, load, mountedCarry, overlandCarry } from '$features/expedition/prices';
+import { capacity, EXPLORER_CARRY, load, mountedCarry, overlandCarry } from '$features/expedition/prices';
 import { isLand, type Terrain } from '$features/map/manifest';
 import { neighbours, type HexId } from '$features/map/hex';
 import { hasPart } from '$features/map/generate';
@@ -81,15 +81,32 @@ export function canEnter(mode: Mode, terrain: Terrain | null, chart: Chart, to: 
  * Overland the expedition carries what its bearers and animals can carry (rules §4; PROMPTS.md, prompt 43): the load
  * (specimens a ration each) against the capacity, less the sick, who are carried by two bearers carrying nothing else
  * or by an animal in place of its load, twenty units either way (RQ-18); a sick bearer carries nothing. Null when the
- * load fits; else the load and what is carried, for the reason and the rail's mark.
+ * load fits; else the load and what is carried, for the reason and the rail's mark. What the bearers and animals
+ * cannot carry the explorer carries himself, ten units as a bearer does, unless he is sick (RQ-20, prompt 94).
  */
 export function overload(chart: Chart, sick: Sickness, extraLoad = 0): { load: number; carry: number } | null {
-  const able = { ...chart, bearers: Math.max(0, chart.bearers - sick.bearers) };
-  const carry = overlandCarry(able);
-  const sickMen = sick.guides + sick.bearers + sick.askaris + (sick.explorer ? 1 : 0);
-  const room = carry === null ? null : carry - 20 * sickMen;
+  const room = roomOverland(chart, sick);
+  const own = sick.explorer ? 0 : EXPLORER_CARRY;
   const weight = load(chart) + extraLoad;
-  return room !== null && weight <= room ? null : { load: weight, carry: Math.max(0, room ?? 0) };
+  return room !== null && weight <= room + own ? null : { load: weight, carry: room === null ? 0 : Math.max(0, room + own) };
+}
+
+/** Units the bearers and animals carry overland once the sick are carried; null when the canoes cannot even be lifted. */
+function roomOverland(chart: Chart, sick: Sickness): number | null {
+  const carry = overlandCarry({ ...chart, bearers: Math.max(0, chart.bearers - sick.bearers) });
+  const sickMen = sick.guides + sick.bearers + sick.askaris + (sick.explorer ? 1 : 0);
+  return carry === null ? null : carry - 20 * sickMen;
+}
+
+/**
+ * The units the explorer carries himself overland (RQ-20): what the bearers and animals cannot, up to a bearer's ten.
+ * Nought when they carry it all, when he is sick, or when even with him the load cannot be carried.
+ */
+export function explorerLoad(chart: Chart, sick: Sickness, extraLoad = 0): number {
+  const room = roomOverland(chart, sick);
+  if (room === null || sick.explorer) return 0;
+  const over = load(chart) + extraLoad - Math.max(0, room);
+  return over > 0 && over <= EXPLORER_CARRY + Math.min(0, room) ? over : 0;
 }
 
 export function modeFor(chart: Chart, onWater: boolean): Mode {

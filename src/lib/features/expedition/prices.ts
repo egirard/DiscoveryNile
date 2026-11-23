@@ -77,6 +77,12 @@ export function capacity(c: Chart): CapacitySummary {
   return { men, load, carry, canoeSeats, paddlersWanted, handlersWanted, onFoot };
 }
 
+/**
+ * What the explorer carries himself, as one bearer does, when the bearers and animals cannot carry everything
+ * (Rules: Explorer Respect; RQ-20; PROMPTS.md, prompt 94). It costs him his askaris' respect.
+ */
+export const EXPLORER_CARRY = 10;
+
 /** Everyone in the expedition: the explorer, guides, bearers and askaris. */
 export function people(c: Chart): number {
   return 1 + c.guides + c.bearers + c.askaris;

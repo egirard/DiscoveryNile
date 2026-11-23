@@ -3,7 +3,7 @@
 import type { PortId } from '$features/map/manifest';
 import { canoeRate } from '$features/exploration/movement';
 import type { Sickness } from '$lib/game/state';
-import { CAMEL_PORTS, HORSE_PORTS, ITEMS, NO_PURCHASES, PRICES, cost, load, mountedCarry, overlandCarry, people, type Chart, type Item, type Purchases } from './prices';
+import { CAMEL_PORTS, EXPLORER_CARRY, HORSE_PORTS, ITEMS, NO_PURCHASES, PRICES, cost, load, mountedCarry, overlandCarry, people, type Chart, type Item, type Purchases } from './prices';
 
 /** The price list's names, for the chart's rows. */
 export const ITEM_NAMES: Record<Item, string> = {
@@ -25,6 +25,8 @@ export interface MovementOptions {
   overlandCarry: number | null;
   /** The whole load, canoes included, can be carried: the expedition can walk. */
   overland: boolean;
+  /** Units of the load the explorer carries himself, what the bearers and animals cannot (RQ-20): each turn he does, an askari deserts. */
+  explorerLoad: number;
   /** Known hexes a turn by canoe, from the paddlers per canoe (1 drifting); 0 without canoes. */
   canoeHexes: number;
   /** Everyone has a seat in the canoes. */
@@ -55,12 +57,17 @@ export function movementOptions(c: Chart, sick?: Sickness): MovementOptions {
   const able = overlandCarry({ ...c, bearers: Math.max(0, c.bearers - (sick?.bearers ?? 0)) });
   const overland = able === null ? null : Math.max(0, able - 20 * sickMen);
   const mounted = mountedCarry(c);
+  // What the bearers and animals cannot carry the explorer does, ten units as a bearer, unless he is sick (RQ-20).
+  const own = overland === null || sick?.explorer ? 0 : EXPLORER_CARRY;
+  const walks = overland !== null && weight <= overland + own;
+  const explorerLoad = walks ? Math.max(0, weight - overland!) : 0;
   if (sick)
     return {
       people: n,
       load: weight,
       overlandCarry: overland,
-      overland: overland !== null && weight <= overland && !halted,
+      overland: walks && !halted,
+      explorerLoad: halted ? 0 : explorerLoad,
       canoeHexes: c.canoes > 0 ? canoeRate(Math.floor(c.bearers / c.canoes)).known : 0,
       canoeSeats: c.canoes > 0 && 12 * c.canoes >= n && !halted,
       portage: c.bearers >= 8,
@@ -73,7 +80,8 @@ export function movementOptions(c: Chart, sick?: Sickness): MovementOptions {
     people: n,
     load: weight,
     overlandCarry: overland,
-    overland: overland !== null && weight <= overland,
+    overland: walks,
+    explorerLoad,
     canoeHexes: c.canoes > 0 ? canoeRate(Math.floor(c.bearers / c.canoes)).known : 0,
     canoeSeats: c.canoes > 0 && 12 * c.canoes >= n,
     portage: c.bearers >= 8,
@@ -111,7 +119,7 @@ function keeps(kind: OutfitKind, p: Purchases, left: number): boolean {
   const m = movementOptions(asChart(p));
   switch (kind) {
     case 'foot':
-      return m.overland;
+      return m.overland && m.explorerLoad === 0; // an outfit never counts on the explorer's own back (RQ-20)
     case 'mounted':
       return m.mounted;
     case 'canoe':

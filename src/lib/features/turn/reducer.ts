@@ -17,7 +17,7 @@ import { consequencesOfDefeat, loot, resultsOfVictory, searchVillage } from '$fe
 import type { Tribe } from '$lib/game/state';
 import type { Chart, Item } from '$features/expedition/prices';
 import { distanceToNearestPort } from '$features/natives/discovery';
-import { modeFor } from '$features/exploration/movement';
+import { explorerLoad, modeFor } from '$features/exploration/movement';
 import { logCamp, type CampAction } from '$features/expedition/camp';
 import { logTakenBack, logTrade, tradedHere, type Trade } from '$features/natives/trades';
 import { directionTo } from '$features/map/hex';
@@ -243,13 +243,22 @@ function eatAndHunt(state: GameState, explorer: ExplorerState): GameState {
   const round = noting(() => sicknessRound(h.rng, hunger.chart, sick, hunger.starving, explorer.specialties.includes('medicine')), { state, making: () => ({ kind: 'hunting', rolls: h.result.rolls, modifiers: h.result.modifiers, total: h.result.total, needed: h.result.needed, outcome: parts.join('; ') }) });
   if (round.summary) parts.push(round.summary);
   sick = round.sick;
+  // Explorer respect (rules §5; RQ-20): a march on foot with more than the bearers and animals carry has the explorer
+  // carrying as a bearer; from that evening one well askari deserts a turn, his musket with him, until a victory.
+  const specimens = crew.reduce((sum, m) => sum + m.specimens.zoology + m.specimens.geology, 0);
+  const own = state.turn!.movement?.mode === 'foot' ? explorerLoad(explorer.chart!, explorer.sick, specimens) : 0;
+  const respectLost = Boolean(explorer.respectLost) || own > 0;
+  const deserts = respectLost && round.chart.askaris - sick.askaris > 0;
+  const evening = deserts ? { ...round.chart, askaris: round.chart.askaris - 1, muskets: Math.max(0, round.chart.muskets - 1) } : round.chart;
+  const respect = deserts ? (own > 0 ? `the explorer carried ${own} himself: 1 askari deserts` : 'the explorer has carried: 1 askari deserts') : own > 0 ? `the explorer carried ${own} himself` : '';
+  if (respect) parts.push(respect);
   const rolls = [...h.result.rolls, ...round.rolls];
   // The summary keeps what no die of the evening says: thirst, hunger, desertion (prompt 89).
-  const lastMeal: RollRecord = { kind: 'hunting', seat: explorer.seat, hex, rolls, modifiers: h.result.modifiers, total: h.result.total, needed: h.result.needed, outcome: parts.join('; '), op: 'End of turn', brief: [`${meal.fromGame || h.result.game ? `${count(defensive ? 0 : h.result.game, 'ration')} bagged` : 'nothing bagged'}, ${meal.men} eaten: ${meal.chart.food} left`, meal.summary.replace(/^no game, /, '').replace(/^\d+ rations bagged, /, '').replace(/^\d+ men ate( \([^)]*\))?(, )?/, ''), water?.summary ?? '', hunger.summary, round.summary].filter(Boolean).join('; ') };
+  const lastMeal: RollRecord = { kind: 'hunting', seat: explorer.seat, hex, rolls, modifiers: h.result.modifiers, total: h.result.total, needed: h.result.needed, outcome: parts.join('; '), op: 'End of turn', brief: [`${meal.fromGame || h.result.game ? `${count(defensive ? 0 : h.result.game, 'ration')} bagged` : 'nothing bagged'}, ${meal.men} eaten: ${meal.chart.food} left`, meal.summary.replace(/^no game, /, '').replace(/^\d+ rations bagged, /, '').replace(/^\d+ men ate( \([^)]*\))?(, )?/, ''), water?.summary ?? '', hunger.summary, round.summary, respect].filter(Boolean).join('; ') };
   // The meal closes the turn's log as well as sitting on the explorer for his rail.
   state = { ...state, turn: { ...state.turn!, log: [...state.turn!.log, lastMeal] } };
   if (round.explorerDied) return { ...perish(state, { ...explorer, sick, lastMeal }, 'died', `died of sickness at ${hex}`), rng: round.rng };
-  return { ...replaceExplorer(state, { ...explorer, chart: round.chart, sick, lastMeal }), rng: round.rng };
+  return { ...replaceExplorer(state, { ...explorer, chart: evening, sick, lastMeal, ...(respectLost ? { respectLost } : {}) }), rng: round.rng };
 }
 
 /** Camped in a mapped desert hex whose oasis exists but is unknown to him, the explorer tries again each turn (rules §7.4). */
@@ -368,7 +377,8 @@ function settle(state: GameState, explorer: ExplorerState, tribe: Tribe, hex: He
     const chart = { ...result.chart, bearers: result.chart.bearers + v.prisoners, camels: result.chart.camels + (terrainOf(state, hex) === 'desert' ? v.prisoners : 0) };
     const defeatedBy = tribe.defeatedBy.includes(explorer.seat) ? tribe.defeatedBy : [...tribe.defeatedBy, explorer.seat];
     tribes = { ...tribes, [tribe.id]: { ...tribes[tribe.id], warriors: result.warriors - v.prisoners, defeatedBy } };
-    next = { ...replaceExplorer(next, { ...holder, chart }), rng, tribes, turn: { ...turn, phase: 'act', log } };
+    // A victory wins back the askaris' respect for an explorer who carried (RQ-20).
+    next = { ...replaceExplorer(next, { ...holder, chart, respectLost: false }), rng, tribes, turn: { ...turn, phase: 'act', log } };
     const after = currentExplorer(next)!;
     if (v.villageFound) return spoilsOrLoot(next, after, tribes[tribe.id], v.prisoners, policy, tribe.warriors);
     return { ...next, tribes: { ...tribes, [tribe.id]: { ...tribes[tribe.id], pending: { by: explorer.seat, prisoners: v.prisoners, policy, original: tribe.warriors } } } };

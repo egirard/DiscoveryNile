@@ -139,7 +139,7 @@ function stepPlan(state: GameState, e: ExplorerState, from: HexId, to: HexId): {
   // On foot the expedition carries what its bearers and animals can (prompt 43): more stays, or is cached or dismissed at the camp.
   if (mode === 'foot') {
     const over = overload(chart, holder.sick, specimens);
-    if (over) return `cannot move overland: ${over.load} units to carry, the bearers and animals carry ${over.carry}; cache or dismiss at the camp first`;
+    if (over) return `cannot move overland: ${over.load} units to carry, the bearers, animals and explorer carry ${over.carry}; cache or dismiss at the camp first`;
   }
   const terrain = terrainOf(state, to);
   if (mode === 'canoe' && !water) return 'canoes must follow the water';

@@ -26,8 +26,10 @@
       : moves.overlandCarry === null
       ? `Cannot move overland: the bearers cannot even carry the canoes (eight each)`
       : moves.overland
-        ? `Can move overland: ${moves.load} units to carry, bearers and animals carry ${moves.overlandCarry}`
-        : `Cannot move overland: ${moves.load} units to carry, bearers and animals carry only ${moves.overlandCarry}`
+        ? moves.explorerLoad > 0
+          ? `Can move overland: ${moves.load} units to carry, bearers and animals carry ${moves.overlandCarry}, the explorer ${moves.explorerLoad} himself; an askari deserts each turn he carries`
+          : `Can move overland: ${moves.load} units to carry, bearers and animals carry ${moves.overlandCarry}`
+        : `Cannot move overland: ${moves.load} units to carry, bearers and animals carry only ${moves.overlandCarry}, the explorer ten more`
   );
   const canoeLabel = $derived(
     chart.canoes === 0
@@ -54,6 +56,7 @@
   data-load={moves.load}
   data-carry={moves.overlandCarry ?? 'none'}
   data-overland={moves.overland}
+  data-explorer-load={moves.explorerLoad}
   data-canoe-hexes={moves.canoeHexes}
   data-canoe-seats={12 * chart.canoes}
   data-portage={moves.portage}
@@ -64,6 +67,9 @@
 >
   <span class="stat" aria-label="{moves.people} {moves.people === 1 ? 'person' : 'people'}"><Icon name="people" size="1.1em" /> {moves.people}</span>
   <span class="stat" aria-label="{moves.load} units to carry; {moves.overlandCarry ?? 0} carried overland"><Icon name="food" size="1.1em" /> {moves.load}/{moves.overlandCarry ?? 0}</span>
+  {#if moves.explorerLoad > 0}
+    <span class="stat own" data-testid="{testid}-explorer-{seat}" data-load={moves.explorerLoad} aria-label="The explorer carries {moves.explorerLoad} himself: an askari deserts each turn he does"><Icon name="explorer" size="1.1em" /> {moves.explorerLoad}</span>
+  {/if}
   {#if moves.sickMen > 0}
     <span class="stat sick" class:halted={moves.halted} data-testid="{testid}-sick-{seat}" data-count={moves.sickMen} aria-label={sickNote}><Icon name="medicine" size="1.1em" /> {moves.sickMen}{moves.halted ? ' ✗' : ''}</span>
   {/if}

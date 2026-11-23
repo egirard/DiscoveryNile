@@ -31,7 +31,7 @@ describe('the load overland in play', () => {
     expect(me().chart).toMatchObject({ bearers: 3, food: 100, muskets: 5 });
     expect(moveTargets(s, me())).toEqual([]);
     const refused = reduce([...events, event('expedition/moved', { seat: 'bottom-1', path: ['c25r11'] })]);
-    expect(refused.diagnostics.map((d) => d.reason)).toEqual(['cannot move overland: 105 units to carry, the bearers and animals carry 30; cache or dismiss at the camp first']);
+    expect(refused.diagnostics.map((d) => d.reason)).toEqual(['cannot move overland: 105 units to carry, the bearers, animals and explorer carry 40; cache or dismiss at the camp first']);
     // Seventy rations and the muskets cached at the port: thirty units on three bearers, and the way is open the same turn.
     const lightened = [...events, event('expedition/reorganised', { seat: 'bottom-1', action: 'cache', item: 'food', count: 70 }), event('expedition/reorganised', { seat: 'bottom-1', action: 'cache', item: 'muskets', count: 5 })];
     const l = reduce(lightened);
@@ -43,5 +43,26 @@ describe('the load overland in play', () => {
     // Dismissing instead would not help: the men carry the load. Eating is not open to a foot expedition without animals.
     const dismissed = reduce([...events, event('expedition/reorganised', { seat: 'bottom-1', action: 'dismiss', item: 'bearers', count: 1 })]);
     expect(moveTargets(dismissed, dismissed.explorers.find((e) => e.seat === 'bottom-1')!)).toEqual([]);
+  });
+  it('lets the explorer carry ten himself, and an askari deserts each evening from then on (RQ-20; prompt 94)', () => {
+    // Sixty rations and the muskets cached: forty units, thirty on the bearers and ten on the explorer's own back.
+    const carrying = [...overloadedAtMombasa(), event('expedition/reorganised', { seat: 'bottom-1', action: 'cache', item: 'food', count: 60 }), event('expedition/reorganised', { seat: 'bottom-1', action: 'cache', item: 'muskets', count: 5 })];
+    const c = reduce(carrying);
+    expect(moveTargets(c, c.explorers.find((e) => e.seat === 'bottom-1')!).length).toBe(4);
+    let events = [...carrying, event('expedition/moved', { seat: 'bottom-1', path: ['c25r11'] }), event('turn/ended', { seat: 'bottom-1' })];
+    const evening = reduce(events);
+    expect(evening.diagnostics).toEqual([]);
+    const me = (s: ReturnType<typeof reduce>) => s.explorers.find((e) => e.seat === 'bottom-1')!;
+    expect(me(evening)).toMatchObject({ respectLost: true, chart: { askaris: 4 } });
+    expect(me(evening).lastMeal!.outcome).toContain('the explorer carried 10 himself: 1 askari deserts');
+    // The next turn he stays and carries nothing: the respect is not won back, and another askari goes.
+    events = [...events, ...pass('top-1', evening)];
+    events = [...events, event('turn/ended', { seat: 'bottom-1' })];
+    const next = reduce(events);
+    expect(next.diagnostics).toEqual([]);
+    // (The morning's disaster card takes a man of its own, so the count is read from the evening's line.)
+    expect(me(next).respectLost).toBe(true);
+    expect(me(next).chart!.askaris).toBeLessThan(4);
+    expect(me(next).lastMeal!.outcome).toContain('the explorer has carried: 1 askari deserts');
   });
 });

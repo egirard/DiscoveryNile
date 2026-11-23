@@ -35,8 +35,11 @@ describe('how the expedition can move (rules §5, §7.1)', () => {
     expect(movementOptions(chart({ canoes: 2, bearers: 16, askaris: 8 })).canoeSeats).toBe(false);
   });
   it('a canoe takes eight bearers from the loads overland: with nine bearers one carries ten', () => {
-    expect(movementOptions(chart({ canoes: 1, bearers: 9, food: 10 })).overland).toBe(true);
-    expect(movementOptions(chart({ canoes: 1, bearers: 9, food: 11 })).overland).toBe(false);
+    expect(movementOptions(chart({ canoes: 1, bearers: 9, food: 10 }))).toMatchObject({ overland: true, explorerLoad: 0 });
+    // What the bearers cannot carry the explorer does, ten units as a bearer (RQ-20): eleven to twenty walk, twenty-one do not.
+    expect(movementOptions(chart({ canoes: 1, bearers: 9, food: 11 }))).toMatchObject({ overland: true, explorerLoad: 1 });
+    expect(movementOptions(chart({ canoes: 1, bearers: 9, food: 20 }))).toMatchObject({ overland: true, explorerLoad: 10 });
+    expect(movementOptions(chart({ canoes: 1, bearers: 9, food: 21 }))).toMatchObject({ overland: false, explorerLoad: 0 });
     expect(movementOptions(chart({ canoes: 1, bearers: 7 })).overlandCarry).toBeNull();
   });
   it('the mounted sample rides: eleven horses for eight people, the riders carrying five each and the two bearers leading three spare horses with twenty', () => {
@@ -111,7 +114,10 @@ describe('how an expedition with sick men could move (prompt 76)', () => {
     // Ten bearers carry 100. Two of them sick: eight carry 80, less 40 for the two carried.
     const some = movementOptions(chart({ bearers: 10, askaris: 2, food: 40 }), { ...NO_SICKNESS, bearers: 2 });
     expect(some).toMatchObject({ overlandCarry: 40, overland: true, sickMen: 2, halted: false });
-    expect(movementOptions(chart({ bearers: 10, askaris: 2, food: 41 }), { ...NO_SICKNESS, bearers: 2 }).overland).toBe(false);
+    expect(movementOptions(chart({ bearers: 10, askaris: 2, food: 41 }), { ...NO_SICKNESS, bearers: 2 })).toMatchObject({ overland: true, explorerLoad: 1 });
+    expect(movementOptions(chart({ bearers: 10, askaris: 2, food: 51 }), { ...NO_SICKNESS, bearers: 2 }).overland).toBe(false);
+    // A sick explorer carries nothing himself.
+    expect(movementOptions(chart({ bearers: 10, askaris: 2, food: 81 }), { ...NO_SICKNESS, explorer: true })).toMatchObject({ overlandCarry: 80, overland: false, explorerLoad: 0 });
     // A sick askari is carried too; the explorer's own sickness counts.
     expect(movementOptions(chart({ bearers: 10, askaris: 2, food: 40 }), { ...NO_SICKNESS, askaris: 1, explorer: true })).toMatchObject({ overlandCarry: 60, sickMen: 2 });
     // Three sick of four bearers: one well bearer carries nobody, and nothing moves.

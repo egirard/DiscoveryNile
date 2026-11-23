@@ -83,6 +83,11 @@ export interface ExplorerState {
   /** The joint expedition this explorer travels with (rules §13), by id. */
   party: number | null;
   /**
+   * The explorer has carried a load as a bearer does (Rules: Explorer Respect; RQ-20): his askaris desert one a turn
+   * until a victory over natives wins their respect back.
+   */
+  respectLost?: boolean;
+  /**
    * Water rations poured away for want of room and not yet drawn again (PROMPTS.md, prompt 61): wherever there is water
    * the chart's water is settled to the room left by the rest of the load, so when goods are taken on or carriers lost
    * the water over the room goes; this counts it, so the camp can say how much was brought and what to cache to carry it

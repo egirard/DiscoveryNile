@@ -33,7 +33,7 @@
     {/each}
   {/if}
   {#if over}
-    <span class="item halt" data-testid="overloaded-{seat}" data-load={over.load} data-carry={over.carry} aria-label="Cannot move overland: {over.load} units to carry, the bearers and animals carry {over.carry}; cache or dismiss at the camp">
+    <span class="item halt" data-testid="overloaded-{seat}" data-load={over.load} data-carry={over.carry} aria-label="Cannot move overland: {over.load} units to carry, the bearers, animals and explorer carry {over.carry}; cache or dismiss at the camp">
       <Icon name="foot" size="1.2em" />✗
     </span>
   {/if}

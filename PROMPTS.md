@@ -601,3 +601,9 @@ Please describe the initial page presented. Why does it exist if it only loads u
 Please get rid of it, and instead start with the game table.  Also, please take a hard look at the options screen and clean it up (checkmark on end this game, useless text titles, dice toggles are nonsense).
 
 `Outcome: the site's root opens the table (39140fa, scenario 001); the lobby is gone. The options have no titles, the dice are one choice of three ("Table rolls", "Real dice", "Tap to roll") in place of two switches, a state word and a note, "End this game" stands under a flag and is absent while no game is under way (scenarios 035, 037, 044; G-203, G-204).`
+
+## 94. 2026-11-23
+
+the cache interface should allow the explorer to carry stuff
+
+`Outcome: the explorer carries as a bearer does (Rules: Explorer Respect, RQ-20): overland he takes what the bearers and animals cannot, up to ten units, unless sick, so an explorer alone can walk off with what he takes from a cache. The camp shows his load beside the expedition's; on the evening of a march he carried on, and each evening after, an askari deserts until a victory over natives. Scenario 038 (two new steps), unit tests in movement, outfit and overload. Not played yet: paddling or leading animals himself, respect won back by an animal killed.`
