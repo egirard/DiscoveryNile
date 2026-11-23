@@ -1,8 +1,17 @@
+<script lang="ts" module>
+  /**
+   * Who rolls (prompt 93, one choice of three where two switches stood): the table itself; real dice,
+   * read by the dicecam or tapped in face by face; or a tray the table draws, thrown by a tap.
+   */
+  export type DiceMode = 'table' | 'real' | 'tap';
+</script>
+
 <script lang="ts">
   // The options screen (PROMPTS.md, prompt 12): opened from a gear at the north-west or south-east
   // corner, so a player at any edge can reach one; turned toward the corner it was opened from. It
   // holds what is not part of play: the screen size (the diagonal that sizes everything physical),
-  // the QR codes for joining or rejoining any seat from a phone, and ending the game by agreement.
+  // the QR codes for joining or rejoining any seat from a phone, who rolls the dice, and ending the
+  // game by agreement. No titles (prompt 93): each part is its controls, and says what it is by them.
   import type { Seat } from './seats';
 
   interface Props {
@@ -12,21 +21,18 @@
     mmPerPx: number;
     /** A game is under way, so it can be ended. */
     running: boolean;
-    /** The dice are rolled at the table and read by the dicecam (PROMPTS.md, prompt 18). */
-    physical: boolean;
-    /** The dice are thrown by a tap on a tray the table draws, in the dicecam's place (PROMPTS.md, prompt 66). */
-    manual: boolean;
+    /** Who rolls the dice (PROMPTS.md, prompts 18, 66 and 93). */
+    dice: DiceMode;
     /** 0 for the south-east gear (facing the bottom edge), 180 for the north-west one. */
     rotation: 0 | 180;
     /** The screen is too short for the sections one under another (a 15" laptop): they stand in two columns. */
     short?: boolean;
     onclose: () => void;
     ondiagonal: (inches: number) => void;
-    ontoggledice: (on: boolean) => void;
-    ontogglemanual: (on: boolean) => void;
+    ondice: (mode: DiceMode) => void;
     onend: () => void;
   }
-  let { seats, qr, diagonal, mmPerPx, running, physical, manual, rotation, short = false, onclose, ondiagonal, ontoggledice, ontogglemanual, onend }: Props = $props();
+  let { seats, qr, diagonal, mmPerPx, running, dice, rotation, short = false, onclose, ondiagonal, ondice, onend }: Props = $props();
   let confirming = $state(false);
   const set = (inches: number) => ondiagonal(Math.min(120, Math.max(5, Math.round(inches * 2) / 2)));
   // An ISO ID-1 card (85.6 × 54.0 mm) at the configured size: hold a bank card against it to check the diagonal.
@@ -36,14 +42,12 @@
 
 <div class="options" data-testid="options-panel" data-rotation={rotation} data-diagonal={diagonal} data-columns={short ? 2 : 1} class:short data-e2e-fit style="--rotation:{rotation}deg">
   <div class="head">
-    <h2 class="title">Options</h2>
     <button class="close" data-testid="options-close" aria-label="Close the options" onclick={onclose}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
   </div>
 
   <section class="screen" data-testid="options-screen">
-    <h3>Screen size</h3>
     <div class="row">
       <button data-testid="diagonal-less" aria-label="Screen one inch smaller" onclick={() => set(diagonal - 1)}>−</button>
       <span class="readout" data-testid="diagonal-readout" aria-label="Screen diagonal {diagonal} inches">{diagonal}"</span>
@@ -57,7 +61,6 @@
   </section>
 
   <section class="phones" data-testid="options-phones">
-    <h3>Join from a phone</h3>
     <div class="grid">
       {#each seats as seat (seat.id)}
         {#if qr[seat.id]}
@@ -70,43 +73,43 @@
     </div>
   </section>
 
-  <section class="dice" data-testid="options-dice">
-    <h3>Dice</h3>
-    <div class="row">
-      <button class="toggle" data-testid="physical-dice" aria-pressed={physical} aria-label="Physical dice: {physical ? 'on, the table asks for every roll' : 'off, the table rolls for you'}" onclick={() => ontoggledice(!physical)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle class="pip" cx="8" cy="8" r="1.6" /><circle class="pip" cx="16" cy="8" r="1.6" /><circle class="pip" cx="12" cy="12" r="1.6" /><circle class="pip" cx="8" cy="16" r="1.6" /><circle class="pip" cx="16" cy="16" r="1.6" /></svg>
-        <span>Physical dice</span>
+  <section class="dice" data-testid="options-dice" data-mode={dice}>
+    <div class="row modes" role="radiogroup" aria-label="Who rolls the dice">
+      <button class="mode" role="radio" data-testid="dice-mode-table" aria-checked={dice === 'table'} aria-label="The table rolls the dice itself" onclick={() => ondice('table')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="14" height="14" rx="2.5" /><circle class="pip" cx="7.5" cy="11.5" r="1.5" /><circle class="pip" cx="12.5" cy="16.5" r="1.5" /><path d="M19 2v5M16.5 4.5h5" /></svg>
+        <span>Table rolls</span>
       </button>
-      <span class="state" data-testid="physical-dice-state">{physical ? 'on' : 'off'}</span>
-      <button class="toggle manual" data-testid="manual-dice-toggle" aria-pressed={manual} aria-label="Manual dice: {manual ? 'on, a tap on the dice tray rolls' : 'off'}" onclick={() => ontogglemanual(!manual)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="13" height="13" rx="2.5" /><circle class="pip" cx="9.5" cy="14.5" r="1.6" /><path d="M14 2l7 7M21 9v-5M21 9h-5" /></svg>
-        <span>Manual</span>
+      <button class="mode" role="radio" data-testid="dice-mode-real" aria-checked={dice === 'real'} aria-label="Real dice: the table asks for every roll, and the camera reads the tray or the face rolled is tapped" onclick={() => ondice('real')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></svg>
+        <span>Real dice</span>
+      </button>
+      <button class="mode" role="radio" data-testid="dice-mode-tap" aria-checked={dice === 'tap'} aria-label="Tap to roll: the table asks for every roll, and a tap on its dice tray throws" onclick={() => ondice('tap')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2.5" /><circle class="pip" cx="9" cy="9" r="1.5" /><path d="M13 13l8 3-3.5 1.5L16 21z" /></svg>
+        <span>Tap to roll</span>
       </button>
     </div>
-    <p class="note" data-testid="dice-note">{!physical ? 'The table rolls the dice itself.' : manual ? 'The table asks for every roll: tap the dice tray and it rolls for you, or tap a face.' : 'The table asks for every roll: the dicecam reads the tray, or tap the face you rolled.'}</p>
   </section>
 
-  <section class="end" data-testid="options-end">
-    <h3>End this game</h3>
-    {#if !running}
-      <p class="note">No game is under way.</p>
-    {:else if confirming}
-      <p class="note">All players agree? Everyone retires, those in Europe publishing first, and the most points win.</p>
-      <div class="row">
-        <button class="confirm" data-testid="end-game-yes" aria-label="Confirm: end the game by agreement" onclick={() => { confirming = false; onend(); }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+  {#if running}
+    <section class="end" data-testid="options-end">
+      {#if confirming}
+        <p class="note">All players agree? Everyone retires, those in Europe publishing first, and the most points win.</p>
+        <div class="row">
+          <button class="confirm" data-testid="end-game-yes" aria-label="Confirm: end the game by agreement" onclick={() => { confirming = false; onend(); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+          </button>
+          <button class="cancel" data-testid="end-game-no" aria-label="Keep playing" onclick={() => (confirming = false)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+      {:else}
+        <button class="end-game" data-testid="end-game" aria-label="End this game by agreement of all players" onclick={() => (confirming = true)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4" /><path d="M5 4h13l-3 4.5 3 4.5H5" /></svg>
+          <span>End this game</span>
         </button>
-        <button class="cancel" data-testid="end-game-no" aria-label="Keep playing" onclick={() => (confirming = false)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
-      </div>
-    {:else}
-      <button class="end-game" data-testid="end-game" aria-label="End this game by agreement of all players" onclick={() => (confirming = true)}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z" /><path d="M8 12l3 3 5-6" /></svg>
-        <span>End this game</span>
-      </button>
-    {/if}
-  </section>
+      {/if}
+    </section>
+  {/if}
 </div>
 
 <style>
@@ -158,17 +161,12 @@
   .head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
   }
-  .title {
-    margin: 0;
-    font-size: calc(var(--target) * 0.45);
-  }
-  h3 {
-    margin: 0 0 calc(var(--gap) * 0.4);
-    font-size: calc(var(--target) * 0.32);
-    font-weight: 700;
-    color: var(--accent);
+  /* With no titles, a rule parts one section from the next where they stand one under another. */
+  .options:not(.short) section + section {
+    padding-top: calc(var(--gap) * 0.8);
+    border-top: 1px solid color-mix(in srgb, var(--paper) 30%, transparent);
   }
   .row {
     display: flex;
@@ -207,19 +205,29 @@
     width: var(--target);
     padding: 0;
   }
-  .preset[aria-pressed='true'],
-  .toggle[aria-pressed='true'] {
+  .preset[aria-pressed='true'] {
     background: var(--accent);
   }
-  .toggle svg .pip {
+  /* The three ways to roll, one of them chosen: the others stand hollow. */
+  .modes {
+    gap: calc(var(--gap) * 0.4);
+  }
+  .mode {
+    flex: 1 1 0;
+    padding: 0 0.3em;
+    font-size: calc(var(--target) * 0.28);
+    white-space: nowrap;
+    background: transparent;
+    color: var(--paper);
+  }
+  .mode[aria-checked='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .mode svg .pip {
     fill: currentColor;
     stroke: none;
-  }
-  .state {
-    font-size: calc(var(--target) * 0.3);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
   }
   .readout {
     min-width: 2.4em;

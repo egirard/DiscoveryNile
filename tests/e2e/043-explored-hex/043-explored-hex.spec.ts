@@ -89,8 +89,8 @@ test.describe('043 - An explored hex', () => {
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c2r6');
     // Physical dice from here (prompt 55): the table asks for every die and a face is tapped.
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('dice-mode-real').click();
+    await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
     await passTurn(page); // the hunt is asked for: a one is tapped, the meal read
     expect(await answerAsks(page)).toEqual(['Hunt: Roll a D6 -> 1']);

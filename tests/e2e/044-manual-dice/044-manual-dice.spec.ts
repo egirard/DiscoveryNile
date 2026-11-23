@@ -23,25 +23,25 @@ test.describe('044 - Manual dice', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Manual dice',
-      'The options screen has a second dice control, Manual (prompt 66), for a table without a camera and for trying the game out quickly. It switches physical dice on, so the table asks for every roll, and puts a dice tray the table draws in the south-west corner of the board, where the dicecam\'s picture is parked: no camera is asked for, and the tray stays in that corner whoever rolls (prompt 67). A tap on the tray throws the dice the table is asking for, made up by the table; the die button in its corner tosses in one die at a time. The tray speaks for the dicecam\'s engine in the engine\'s own messages, so each throw is judged, recorded with where its dice lay and shown exactly as a throw the camera read.'
+      'The options screen\'s third way to roll is "Tap to roll" (prompts 66 and 93), for a table without a camera and for trying the game out quickly. It has the table ask for every roll, and puts a dice tray the table draws in the south-west corner of the board, where the dicecam\'s picture is parked: no camera is asked for, and the tray stays in that corner whoever rolls (prompt 67). A tap on the tray throws the dice the table is asking for, made up by the table; the die button in its corner tosses in one die at a time. The tray speaks for the dicecam\'s engine in the engine\'s own messages, so each throw is judged, recorded with where its dice lay and shown exactly as a throw the camera read.'
     );
 
     await page.goto('/table/?new=1&gameId=ABCDE&seed=34&first-player-pause=hold');
     await commission(page, 'bottom-1');
     await commission(page, 'top-1');
     await page.getByTestId('options-se').click();
-    await expect(page.getByTestId('manual-dice-toggle')).toHaveAttribute('aria-pressed', 'false');
-    await page.getByTestId('manual-dice-toggle').click();
+    await expect(page.getByTestId('dice-mode-table')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('dice-mode-tap').click();
     await expect(page.getByTestId('manual-dice')).toBeVisible();
 
     await steps.step('manual-dice-on', {
-      description: 'The options screen\'s dice section has a Manual control beside Physical dice: switched on, physical dice go on with it, and a dice tray appears in the south-west corner of the board where the dicecam would be',
+      description: 'Of the options screen\'s three ways to roll, "Tap to roll" is chosen: the table asks for every roll from here, and a dice tray appears in the south-west corner of the board where the dicecam would be',
       verifications: [
-        { spec: 'Both controls are on, the note says a tap on the tray rolls, and the game records physical dice', check: async () => {
-          await expect(page.getByTestId('manual-dice-toggle')).toHaveAttribute('aria-pressed', 'true');
-          await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
-          await expect(page.getByTestId('physical-dice-state')).toHaveText('on');
-          await expect(page.getByTestId('dice-note')).toContainText('tap the dice tray');
+        { spec: 'Tap to roll is the one chosen, and the game records that every roll is asked for', check: async () => {
+          await expect(page.getByTestId('dice-mode-tap')).toHaveAttribute('aria-checked', 'true');
+          await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'false');
+          await expect(page.getByTestId('dice-mode-table')).toHaveAttribute('aria-checked', 'false');
+          await expect(page.getByTestId('options-dice')).toHaveAttribute('data-mode', 'tap');
           expect((await state(page)).rng).toMatchObject({ physical: true });
           expect((await events(page)).filter((e) => e.type === 'dice/physical').map((e) => e.payload)).toEqual([{ on: true }]);
         } },

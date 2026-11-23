@@ -11,11 +11,11 @@ async function commission(page: Page, seat: string) {
 }
 
 test.describe('035 - Options', () => {
-  test('a gear in each corner opens the options: screen size, phones, and ending the game by agreement', async ({ page }, testInfo) => {
+  test('a gear in each corner opens the options: screen size, phones, who rolls the dice, and ending the game by agreement', async ({ page }, testInfo) => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Options',
-      'What is not part of play lives on the options screen, opened from a gear at the north-west or the south-east corner of the board so that a player at any edge can reach one; it opens turned toward the corner that opened it. It sets the screen size, with the outline of a bank card to check it against, offers every seat\'s QR code for joining or rejoining from a phone, and ends the game by agreement of the players at the table. The gears and the options stand above every scrim and panel (prompt 59), so the options, and ending the game, are reachable while the table is held for dice, a card or the roll for first player.'
+      'What is not part of play lives on the options screen, opened from a gear at the north-west or the south-east corner of the board so that a player at any edge can reach one; it opens turned toward the corner that opened it. It sets the screen size, with the outline of a bank card to check it against, offers every seat\'s QR code for joining or rejoining from a phone, lets the table choose who rolls the dice (the table, real dice, or a tap on a tray: one choice of three), and ends the game by agreement of the players at the table. The gears and the options stand above every scrim and panel (prompt 59), so the options, and ending the game, are reachable while the table is held for dice, a card or the roll for first player.'
     );
 
     await page.goto('/table/?new=1&gameId=ABCDE&seed=1234&first-player-pause=hold');
@@ -23,7 +23,7 @@ test.describe('035 - Options', () => {
     await page.getByTestId('options-se').click();
 
     await steps.step('options-from-the-corner', {
-      description: 'The south-east gear opens the options facing the bottom edge: the screen size (55" by default), the outline of a bank card at that size, a QR code for every seat, and no game to end yet',
+      description: 'The south-east gear opens the options facing the bottom edge: the screen size (55" by default), the outline of a bank card at that size, a QR code for every seat, the three ways to roll with "Table rolls" chosen, and nothing about ending a game while none is under way. No section has a title (prompt 93): each is its controls',
       verifications: [
         { spec: 'Both gears are at their corners and the panel faces the bottom edge', check: async () => {
           const nw = (await page.getByTestId('options-nw').boundingBox())!;
@@ -44,9 +44,21 @@ test.describe('035 - Options', () => {
             expect(href).toContain(`seat=${seat}`);
           }
         } },
-        { spec: 'There is no game to end yet', check: async () => {
+        { spec: 'The dice are one choice of three, the table rolling chosen; choosing real dice and the table again leaves one chosen each time', check: async () => {
+          const chosen = () => page.locator('[data-testid^="dice-mode-"][aria-checked="true"]');
+          await expect(page.locator('[data-testid^="dice-mode-"]')).toHaveCount(3);
+          await expect(chosen()).toHaveAttribute('data-testid', 'dice-mode-table');
+          await page.getByTestId('dice-mode-real').click();
+          await expect(chosen()).toHaveAttribute('data-testid', 'dice-mode-real');
+          await page.getByTestId('dice-mode-table').click();
+          await expect(chosen()).toHaveAttribute('data-testid', 'dice-mode-table');
+          const dice = (await page.evaluate(() => window.__TABLETOP__!.getEvents())).filter((e) => e.type === 'dice/physical').map((e) => e.payload);
+          expect(dice).toEqual([{ on: true }, { on: false }]);
+        } },
+        { spec: 'The panel has no titles, and with no game under way nothing about ending one', check: async () => {
+          await expect(page.getByTestId('options-panel').locator('h2, h3')).toHaveCount(0);
           await expect(page.getByTestId('end-game')).toHaveCount(0);
-          await expect(page.getByTestId('options-end')).toContainText('No game is under way');
+          await expect(page.getByTestId('options-end')).toHaveCount(0);
         } }
       ]
     });
@@ -81,7 +93,7 @@ test.describe('035 - Options', () => {
     await expect(page.getByTestId('options-panel')).toBeVisible();
 
     await steps.step('options-over-the-held-table', {
-      description: 'The table is held while the roll for first player is read, a scrim over everything of the game; the gear in the corner is still reachable and opens the options above the scrim, with "End this game" offered, so a game can be left from any moment of play',
+      description: 'The table is held while the roll for first player is read, a scrim over everything of the game; the gear in the corner is still reachable and opens the options above the scrim, with "End this game" offered under a flag (no tick: nothing is agreed until it is confirmed), so a game can be left from any moment of play',
       verifications: [
         { spec: 'The scrim still holds the table, the options are open above it and offer to end the game', check: async () => {
           await expect(page.getByTestId('first-player-scrim')).toBeVisible();

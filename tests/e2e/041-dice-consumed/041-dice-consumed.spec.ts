@@ -41,7 +41,7 @@ test.describe('041 - Dice consumed', () => {
 
     await page.goto(`/table/?new=1&gameId=DIAGD&seed=34&first-player-pause=hold&diag-server=${SERVER}`);
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
+    await page.getByTestId('dice-mode-real').click();
     await expect(page.getByTestId('dicecam-dock')).toHaveAttribute('data-status', 'active');
     await dicecamSays(page, { type: 'roi', roi: { detected: true, polygon: TRAY.floor, confidence: 0.93 } });
     await expect.poll(async () => Number(await page.getByTestId('dicecam-dock').getAttribute('data-frames'))).toBeGreaterThan(2);

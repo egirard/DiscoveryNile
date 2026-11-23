@@ -9,7 +9,7 @@
   import SeatRail from '$features/seats/SeatRail.svelte';
   import { rotationFor, seatsFor, type Seat } from '$lib/tabletop/seats';
   import { mmPerPx, pxFor, readDiagonalInches, screenGeometry, writeDiagonalInches } from '$lib/tabletop/screen';
-  import OptionsPanel from '$lib/tabletop/OptionsPanel.svelte';
+  import OptionsPanel, { type DiceMode } from '$lib/tabletop/OptionsPanel.svelte';
   import { attachTooltips } from '$lib/ui/tooltips';
   import HexBoard from '$features/map/HexBoard.svelte';
   import ExplorerSetup from '$features/explorers/ExplorerSetup.svelte';
@@ -601,11 +601,13 @@
   async function toggleDice(on: boolean) {
     await game?.append('dice/physical', { on });
   }
-  /** Manual dice on or off; switching them on asks for every roll, as physical dice do, since the tray answers asks. */
-  async function toggleManual(on: boolean) {
-    manual = on;
-    writeManualDice(on);
-    if (on && !physical) await toggleDice(true);
+  /** Who rolls, as the options show it (prompt 93): the table, real dice, or a tap on the tray the table draws. */
+  const diceMode = $derived<DiceMode>(!physical ? 'table' : manual ? 'tap' : 'real');
+  /** One choice sets both settings: the tray belongs to this device, the asking for every roll to the game. */
+  async function setDiceMode(mode: DiceMode) {
+    manual = mode === 'tap';
+    writeManualDice(manual);
+    if (physical !== (mode !== 'table')) await toggleDice(mode !== 'table');
   }
   /** The seed of the tray's dice, asked at its first throw: the game's code and how far the game has run. */
   const manualSeed = () => seedOf(gameState.gameId ?? '', gameEvents.length);
@@ -1103,7 +1105,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
   </button>
   {#if options}
-    <OptionsPanel {seats} {qr} {diagonal} mmPerPx={k} running={Boolean(gameState.turn) && !gameState.ended} {physical} {manual} rotation={options === 'nw' ? 180 : 0} short={viewport.h < target * 23} onclose={() => (options = null)} ondiagonal={setDiagonal} ontoggledice={toggleDice} ontogglemanual={toggleManual} onend={endByAgreement} />
+    <OptionsPanel {seats} {qr} {diagonal} mmPerPx={k} running={Boolean(gameState.turn) && !gameState.ended} dice={diceMode} rotation={options === 'nw' ? 180 : 0} short={viewport.h < target * 23} onclose={() => (options = null)} ondiagonal={setDiagonal} ondice={setDiceMode} onend={endByAgreement} />
   {/if}
   <!-- The status line beside the north-west gear (prompt 32): the capture, the version, the build, an update waiting. -->
   <StatusLine left={inset.left + target * 1.5} top={inset.top + target * 0.3} height={target} />

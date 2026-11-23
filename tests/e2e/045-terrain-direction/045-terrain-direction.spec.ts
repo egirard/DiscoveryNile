@@ -87,7 +87,7 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await page.getByTestId('move-target-c2r6').click();
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c2r6');
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
+    await page.getByTestId('dice-mode-real').click();
     await page.getByTestId('options-close').click();
     await passTurn(page);
     expect(await answerAsks(page)).toEqual(['Hunt: Roll a D6 -> 1']);

@@ -60,8 +60,8 @@ test.describe('042 - One player at the table', () => {
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c23r19');
     // Physical dice, as at the user's table (prompt 55): from here the table asks for every die, and a face is tapped.
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('dice-mode-real').click();
+    await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
     const before = (await events(page)).length;
     await pressEndTurn(page, 'bottom-1');

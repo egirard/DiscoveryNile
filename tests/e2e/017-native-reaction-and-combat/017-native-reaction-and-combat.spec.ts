@@ -95,8 +95,8 @@ test.describe('017 - Native reaction and combat', () => {
     // Physical dice for the second turn (prompt 55): each throw is answered by tapped faces, and the natives' nerve, the
     // last die of the policy, stays in view with its explanation before the table goes on.
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('dice-mode-real').click();
+    await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
     await remainAmongNatives(page, 'bottom-1'); // the turn begins free to leave (prompt 77): the expedition remains
     await expect(page.getByTestId('policy-panel-bottom-1')).toBeVisible();

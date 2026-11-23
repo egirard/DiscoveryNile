@@ -589,3 +589,15 @@ Agree that we need to improve the rail messages.... please proceed.  For the log
 moved but got lost; natives in the hex should have been encountered at the end of the turn
 
 `Outcome: an expedition lost on its way out of a hex whose natives it has not met this turn now remains among them: the policy is asked before the turn ends, and the rail reads "Lost on the way to c24r11 => The expedition remains with tribe 1" (scenario 016, two new steps; unit test in policy.test.ts). With the turn ending itself on, the table ends the lost turn once the natives are dealt with.`
+
+## 92. 2026-11-23
+
+Please describe the initial page presented. Why does it exist if it only loads up table?
+
+`Outcome: no file changed but this log. The home page (the template's lobby) described: a table icon that opens the table, a "+" that opens it with a new game, and the build's hash; it is the site's root and the only place a new table is asked for, and otherwise adds a step before the table.`
+
+## 93. 2026-11-23
+
+Please get rid of it, and instead start with the game table.  Also, please take a hard look at the options screen and clean it up (checkmark on end this game, useless text titles, dice toggles are nonsense).
+
+`Outcome: the site's root opens the table (39140fa, scenario 001); the lobby is gone. The options have no titles, the dice are one choice of three ("Table rolls", "Real dice", "Tap to roll") in place of two switches, a state word and a note, "End this game" stands under a flag and is absent while no game is under way (scenarios 035, 037, 044; G-203, G-204).`

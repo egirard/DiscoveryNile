@@ -64,8 +64,8 @@ test.describe('047 - Sickness dice', () => {
     await expect(page.getByTestId('turn-marker-bottom-1')).toHaveAttribute('data-current', 'true');
     await expect(page.getByTestId('sick-halt-bottom-1')).toBeVisible();
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('dice-mode-real').click();
+    await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
     await pressEndTurn(page, 'bottom-1');
     await expect(page.getByTestId('dice-ask-bottom-1')).toBeVisible();

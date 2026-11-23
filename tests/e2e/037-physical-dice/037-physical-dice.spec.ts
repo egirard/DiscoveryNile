@@ -63,19 +63,20 @@ test.describe('037 - Physical dice', () => {
     // expedition is free to try the unknown again. Every die of the scenario is rolled below.
     await page.goto('/table/?new=1&gameId=ABCDE&seed=34&first-player-pause=hold');
     await page.getByTestId('options-se').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'false');
-    await page.getByTestId('physical-dice').click();
+    await expect(page.getByTestId('dice-mode-table')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('dice-mode-real').click();
 
     await expect(page.getByTestId('dicecam-dock')).toHaveAttribute('data-status', 'active');
     await dicecamSays(page, { type: 'roi', roi: { detected: true, polygon: TRAY.floor, confidence: 0.93 } });
     await expect.poll(async () => Number(await page.getByTestId('dicecam-dock').getAttribute('data-frames'))).toBeGreaterThan(2);
 
     await steps.step('physical-dice-on', {
-      description: 'The options screen has a dice section: "Physical dice" is switched on, and the dicecam appears in the south-west corner of the board: the table\'s camera on a canvas, its picture of the tray with the tray\'s floor outlined as the engine finds it',
+      description: 'The options screen offers three ways to roll, one of them chosen (prompt 93): "Real dice" is chosen in place of "Table rolls", and the dicecam appears in the south-west corner of the board: the table\'s camera on a canvas, its picture of the tray with the tray\'s floor outlined as the engine finds it',
       verifications: [
-        { spec: 'The toggle is on and the state says so; the game records it as a dice/physical event', check: async () => {
-          await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
-          await expect(page.getByTestId('physical-dice-state')).toHaveText('on');
+        { spec: 'Real dice is the one chosen; the game records it as a dice/physical event', check: async () => {
+          await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
+          await expect(page.getByTestId('options-dice')).toHaveAttribute('data-mode', 'real');
+          await expect(page.locator('[data-testid^="dice-mode-"][aria-checked="true"]')).toHaveCount(1);
           expect((await state(page)).rng).toMatchObject({ physical: true });
           expect((await events(page)).filter((e) => e.type === 'dice/physical').map((e) => e.payload)).toEqual([{ on: true }]);
         } },
@@ -666,7 +667,7 @@ test.describe('037 - Physical dice', () => {
           await expect(page.getByTestId('die-notice-bottom-1')).toHaveCount(0);
           expect(after.awaiting).toBeNull();
           await expect(page.getByTestId('dicecam-dock')).toHaveAttribute('data-status', 'active');
-          await expect(page.getByTestId('physical-dice')).toHaveCount(0);
+          await expect(page.getByTestId('options-dice')).toHaveCount(0);
         } }
       ]
     });

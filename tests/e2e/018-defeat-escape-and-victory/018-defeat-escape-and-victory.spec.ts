@@ -93,8 +93,8 @@ test.describe('018 - Defeat, escape and victory', () => {
     // The loot is a die a warrior, twelve here: more than the tray holds, so with physical dice on the throw is
     // gathered over several throws (prompt 33).
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('dice-mode-real').click();
+    await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
     await expect(page.getByTestId('dicecam-dock')).toHaveAttribute('data-status', 'active');
     await page.getByTestId('spoils-keep-bottom-1').click();
@@ -209,8 +209,8 @@ test.describe('018 - Defeat, escape and victory', () => {
 
     // The rest of the scenario is scripted: physical dice off again.
     await page.getByTestId('options-se').click();
-    await page.getByTestId('physical-dice').click();
-    await expect(page.getByTestId('physical-dice')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('dice-mode-table').click();
+    await expect(page.getByTestId('dice-mode-table')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
 
     await passTurn(page);
