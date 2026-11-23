@@ -60,7 +60,7 @@ const CANOES = { canoes: 2, bearers: 14, askaris: 4, food: 60, gifts: 20 };
 const next = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('terrain-reveal:next')));
 
 test.describe('045 - The terrain\'s direction on the board', () => {
-  test('each direction die is played out on the board: the digit glows on the compass, then the neighbour that way, then its terrain is copied, or an empty neighbour glows red and the panel says to roll again', async ({ page }, testInfo) => {
+  test('each direction die is played out on the board: the ways are numbered on the neighbours, the digit glows, then the neighbour that way glows green and its terrain is copied, or glows red and the panel says to roll again; a river\'s direction is numbered and glows the same', async ({ page }, testInfo) => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'The terrain\'s direction on the board',
@@ -98,6 +98,39 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await page.getByTestId('die-face-6-bottom-1').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('for the neighbour to copy');
     await expect(page.getByTestId('compass-rolled')).toHaveCount(0); // the lost check plays nothing
+    await expect(page.getByTestId('directions-around')).toBeVisible();
+
+    await steps.step('ways-numbered', {
+      description: 'The table asks for the die that picks the neighbour to copy, and the board numbers the six hexes around c3r6 as the die will name them (prompt 96): a dark disc and its number on each neighbour, faded in. The board is not dimmed while they are read, and the ask stands clear of them',
+      verifications: [
+        { spec: 'Six numbers lie on the six neighbours of c3r6, each on the hex in its direction; none is marked as thrown', check: async () => {
+          const around = page.getByTestId('directions-around');
+          await expect(around).toHaveAttribute('data-hex', 'c3r6');
+          await expect(around).toHaveAttribute('data-rolled', '');
+          await expect(around).toHaveAttribute('data-leaving', 'false');
+          const neighbours: Record<number, string> = { 1: 'c3r5', 2: 'c4r6', 3: 'c3r7', 4: 'c2r7', 5: 'c2r6', 6: 'c2r5' };
+          for (const [d, hex] of Object.entries(neighbours)) {
+            const badge = page.getByTestId(`around-${d}`);
+            await expect(badge).toHaveText(d);
+            await expect(badge).toHaveAttribute('data-hex', hex);
+            const b = (await badge.boundingBox())!;
+            const h = (await page.getByTestId(`hex-${hex}`).boundingBox())!;
+            expect(Math.abs(b.x + b.width / 2 - (h.x + h.width / 2)), `number ${d} on ${hex}`).toBeLessThan(2);
+            expect(Math.abs(b.y + b.height / 2 - (h.y + h.height / 2)), `number ${d} on ${hex}`).toBeLessThan(2);
+          }
+        } },
+        { spec: 'The board is not dimmed, and the dice panel does not lie over the numbers', check: async () => {
+          await expect(page.getByTestId('dice-scrim')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          const panel = (await page.getByTestId('dice-edge-bottom-1').boundingBox())!;
+          for (let d = 1; d <= 6; d++) {
+            const b = (await page.getByTestId(`around-${d}`).boundingBox())!;
+            const apart = b.x + b.width <= panel.x || panel.x + panel.width <= b.x || b.y + b.height <= panel.y || panel.y + panel.height <= b.y;
+            expect(apart, `number ${d} clear of the panel`).toBe(true);
+          }
+        } }
+      ]
+    });
+
     await page.getByTestId('die-face-2-bottom-1').click();
     await expect(page.getByTestId('compass-rolled')).toHaveAttribute('data-direction', '2');
 
@@ -107,6 +140,11 @@ test.describe('045 - The terrain\'s direction on the board', () => {
         { spec: 'Only the compass shows the roll yet: the 2 glows, no hex glows, and the panel does not yet say the hex is empty', check: async () => {
           await expect(page.getByTestId('compass-2')).toHaveAttribute('data-rolled', 'true');
           await expect(page.getByTestId('compass-5')).toHaveAttribute('data-rolled', 'false');
+          // Of the numbers around the hex, the 2 is marked as the one thrown (prompt 96).
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-rolled', '2');
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-leaving', 'false');
+          await expect(page.getByTestId('around-2')).toHaveClass(/rolled/);
+          await expect(page.getByTestId('around-5')).not.toHaveClass(/rolled/);
           await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
           await expect(page.getByTestId('dice-note-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Roll a D6 again');
@@ -122,7 +160,7 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await expect(page.getByTestId('terrain-reveal')).toHaveAttribute('data-phase', 'hex');
 
     await steps.step('neighbour-glows', {
-      description: 'Then the hex in direction 2 from the hex being explored glows: c4r6, east of c3r6',
+      description: 'Then the hex in direction 2 from the hex being explored glows: c4r6, east of c3r6. Nothing is mapped there, so it glows red (prompt 96), and the numbers around the hex fade out as it does (held still here, they are dimmed)',
       verifications: [
         { spec: 'The glow lies on c4r6, the neighbour of c3r6 in direction 2, and the digit still glows', check: async () => {
           const reveal = page.getByTestId('terrain-reveal');
@@ -130,6 +168,9 @@ test.describe('045 - The terrain\'s direction on the board', () => {
           await expect(reveal).toHaveAttribute('data-neighbour', 'c4r6');
           await expect(reveal).toHaveAttribute('data-direction', '2');
           await expect(page.getByTestId('reveal-neighbour')).toBeVisible();
+          await expect(page.getByTestId('reveal-neighbour')).toHaveAttribute('data-valid', 'false');
+          await expect(page.getByTestId('reveal-neighbour')).toHaveCSS('stroke', 'rgb(214, 48, 49)');
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-leaving', 'true');
           await expect(page.getByTestId('compass-2')).toHaveAttribute('data-rolled', 'true');
           const glow = (await page.getByTestId('reveal-neighbour').boundingBox())!;
           const hex = (await page.getByTestId('hex-c4r6').boundingBox())!;
@@ -143,10 +184,11 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await expect(page.getByTestId('terrain-reveal')).toHaveAttribute('data-phase', 'empty');
 
     await steps.step('empty-glows-red', {
-      description: 'Nothing is mapped in c4r6, so the glow turns red (at the table it then fades); the hex explored is still blank',
+      description: 'The red glow on c4r6 fades (held still here, it stands); the numbers have gone, and the hex explored is still blank',
       verifications: [
         { spec: 'The reveal says empty, the glow is red, and c3r6 has no terrain yet', check: async () => {
           await expect(page.getByTestId('terrain-reveal')).toHaveAttribute('data-terrain', 'empty');
+          await expect(page.getByTestId('directions-around')).toHaveCount(0);
           await expect(page.getByTestId('reveal-neighbour')).toHaveCSS('stroke', 'rgb(214, 48, 49)');
           await expect(page.getByTestId('hex-c3r6')).toHaveAttribute('data-terrain', 'blank');
           await expect(page.getByTestId('dice-note-bottom-1')).toHaveCount(0);
@@ -158,7 +200,7 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
 
     await steps.step('roll-again', {
-      description: 'As the red glow goes, the dice panel says "Hex in direction 2 is empty; roll again" above the ask for the direction once more, and the table is dimmed again',
+      description: 'As the red glow goes, the dice panel says "Hex in direction 2 is empty; roll again" above the ask for the direction once more, and the six ways are numbered on the board again',
       verifications: [
         { spec: 'The note stands in the panel above the ask; the compass is quiet; the first direction die is among the throws so far', check: async () => {
           await expect(page.getByTestId('dice-note-bottom-1')).toHaveText('Hex in direction 2 is empty; roll again');
@@ -167,7 +209,10 @@ test.describe('045 - The terrain\'s direction on the board', () => {
           expect(note.y).toBeLessThan(ask.y);
           await expect(page.getByTestId('compass-rolled')).toHaveCount(0);
           await expect(page.getByTestId('dice-edge-bottom-1')).toHaveAttribute('data-faded', 'false');
-          await expect(page.getByTestId('dice-scrim')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          // The die is asked for again, so the ways are numbered again and the board stays undimmed (prompt 96).
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-rolled', '');
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-leaving', 'false');
+          await expect(page.getByTestId('dice-scrim')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
           const s = await state(page);
           expect(s.awaiting!.rolled.map((r) => r.values)).toEqual([[6], [2]]);
           expect(s.diagnostics).toEqual([]);
@@ -180,6 +225,9 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await expect(page.getByTestId('dice-note-bottom-1')).toHaveCount(0);
     await next(page);
     await expect(page.getByTestId('terrain-reveal')).toHaveAttribute('data-neighbour', 'c2r6');
+    // Jungle is mapped in c2r6: the hex the die points at glows green (prompt 96).
+    await expect(page.getByTestId('reveal-neighbour')).toHaveAttribute('data-valid', 'true');
+    await expect(page.getByTestId('reveal-neighbour')).toHaveCSS('stroke', 'rgb(46, 174, 96)');
     await next(page);
     await expect(page.getByTestId('terrain-reveal')).toHaveAttribute('data-phase', 'copy');
 
@@ -204,6 +252,48 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await next(page);
     await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
     await expect(page.getByTestId('hex-c3r6')).toHaveAttribute('data-terrain', 'jungle'); // kept while the step waits for the river's dice
+    // The Benue runs out of c3r6 into the Niger, so the next die is where the river comes from: the same numbers.
+    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Where does the river come from?');
+    await expect(page.getByTestId('directions-around')).toHaveAttribute('data-hex', 'c3r6');
+
+    await steps.step('river-ways-numbered', {
+      description: 'The next die is a river\'s: where the Benue comes from. The board numbers the six hexes around c3r6 in the same way while it is asked for; the jungle just copied is drawn in the hex',
+      verifications: [
+        { spec: 'The six numbers are back on the neighbours, none thrown yet, and the board is not dimmed', check: async () => {
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-rolled', '');
+          await expect(page.locator('[data-testid^="around-"]')).toHaveCount(6);
+          await expect(page.getByTestId('dice-scrim')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
+        } }
+      ]
+    });
+
+    await page.getByTestId('die-face-1-bottom-1').click();
+    await expect(page.getByTestId('directions-around')).toHaveAttribute('data-rolled', '1');
+    await next(page);
+    await expect(page.getByTestId('terrain-reveal')).toHaveAttribute('data-phase', 'hex');
+
+    await steps.step('river-way-glows-green', {
+      description: 'The river\'s die is a 1: the 1 among the numbers was marked, and now c3r5, the unexplored hex north-east of c3r6, glows green as the numbers fade: the river can come from there. Nothing is copied for a river\'s die',
+      verifications: [
+        { spec: 'The glow lies on c3r5, green, for a river\'s die; the numbers are leaving', check: async () => {
+          const reveal = page.getByTestId('terrain-reveal');
+          await expect(reveal).toHaveAttribute('data-neighbour', 'c3r5');
+          await expect(reveal).toHaveAttribute('data-direction', '1');
+          await expect(page.getByTestId('reveal-neighbour')).toHaveAttribute('data-valid', 'true');
+          await expect(page.getByTestId('reveal-neighbour')).toHaveCSS('stroke', 'rgb(46, 174, 96)');
+          await expect(page.getByTestId('reveal-copied')).toHaveCount(0);
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-leaving', 'true');
+          const glow = (await page.getByTestId('reveal-neighbour').boundingBox())!;
+          const hex = (await page.getByTestId('hex-c3r5').boundingBox())!;
+          expect(Math.abs(glow.x + glow.width / 2 - (hex.x + hex.width / 2))).toBeLessThan(2);
+          expect(Math.abs(glow.y + glow.height / 2 - (hex.y + hex.height / 2))).toBeLessThan(2);
+        } }
+      ]
+    });
+
+    await next(page);
+    await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
     const rest = await answerAsks(page);
     expect(rest.length).toBeGreaterThan(0);
     await expect(page.getByTestId('dice-result-bottom-1')).toBeVisible();

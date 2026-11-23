@@ -4,6 +4,7 @@
 // terrain is copied into the hex explored; a neighbour with nothing mapped glows red and fades, and the table says
 // to roll again. This module is the pure part: which steps a change of the game calls for, and the words.
 import type { GameState, RollRecord } from '$lib/game/state';
+import type { Asked } from '$lib/game/random';
 import { allRecords } from '$lib/game/sources';
 import { isLand, type Terrain } from './manifest';
 import { terrainLookup } from './generate';
@@ -18,17 +19,30 @@ export interface RevealStep {
   terrain: Terrain | null;
   /** The first try or the second. */
   attempt: number;
+  /**
+   * What the die was for (PROMPTS.md, prompt 96): the neighbour whose terrain is copied, or the way a river comes,
+   * goes or rises. A river's die copies nothing: its hex glows and that is all.
+   */
+  kind: 'terrain' | 'river';
+  /** The direction serves: something to copy that way, or somewhere for the river. Green on the board; red when not. */
+  valid: boolean;
 }
 
 /** What each step shows in turn: the digit on the compass, the neighbour, then the copy or the empty hex fading. */
 export type RevealPhase = 'digit' | 'hex' | 'copy' | 'empty';
-export const phasesOf = (step: RevealStep): RevealPhase[] => ['digit', 'hex', step.terrain ? 'copy' : 'empty'];
+export const phasesOf = (step: RevealStep): RevealPhase[] => (step.kind === 'river' ? ['digit', 'hex'] : ['digit', 'hex', step.terrain ? 'copy' : 'empty']);
 
 /** The ask's words for the direction die (generate.ts), by which its throws are told among an event's. */
 export const DIRECTION_ASK = 'Terrain in the new hex: Roll a D6 for the neighbour to copy';
 /** Its second roll, when the first neighbour was empty. */
 export const DIRECTION_AGAIN = 'Terrain in the new hex: Roll a D6 again';
 const isDirection = (prompt: string): boolean => prompt === DIRECTION_ASK || prompt === DIRECTION_AGAIN;
+
+/** The asks of a river's direction (rivers.ts): where it comes from, where it flows on, which way a source or an oasis lies. */
+export const RIVER_ASKS = ['Where does the river come from?', 'Where does the river flow on?', 'Which way does it flow?', 'Is there an oasis?'];
+const isRiverDirection = (prompt: string): boolean => RIVER_ASKS.some((a) => prompt.startsWith(a));
+/** What a river's direction die meant, by its answer's words: "=> Direction 3", against "Not in", "Nothing in" or "is mapped land". */
+const riverValid = (result: string): boolean => !/Not in direction|Nothing in direction|is mapped land/.test(result);
 
 type Held = NonNullable<GameState['awaiting']>;
 const isStep = (held: GameState['awaiting']): held is Held => held?.event.type === 'expedition/moved';
@@ -47,8 +61,33 @@ function stepsFor(state: GameState, hex: HexId, directions: number[], from: numb
   const lookup = terrainLookup(state.map);
   return directions.slice(from).map((d, i) => {
     const n = neighbour(hex, d as Direction);
-    return { hex, direction: d as Direction, neighbour: n, terrain: isLand(n) ? (lookup(n) ?? null) : null, attempt: from + i + 1 };
+    const terrain = isLand(n) ? (lookup(n) ?? null) : null;
+    return { hex, direction: d as Direction, neighbour: n, terrain, attempt: from + i + 1, kind: 'terrain' as const, valid: terrain !== null };
   });
+}
+
+/** The asks a held step has had answered, in order: those its lines so far stand over, then those no line shows yet. */
+export function answersOf(held: GameState['awaiting']): Asked[] {
+  return held ? [...held.sofar.flatMap((r) => r.asks ?? []), ...(held.asked ?? [])] : [];
+}
+/** The river direction dice among some answers, played out from the `from`th on. */
+function riverSteps(hex: HexId, answers: Asked[], from: number): RevealStep[] {
+  return answers
+    .filter((a) => isRiverDirection(a.prompt) && a.values.length === 1)
+    .slice(from)
+    .map((a, i) => ({ hex, direction: a.values[0] as Direction, neighbour: neighbour(hex, a.values[0] as Direction), terrain: null, attempt: from + i + 1, kind: 'river' as const, valid: riverValid(a.result) }));
+}
+const riversAnswered = (held: GameState['awaiting']): number => answersOf(held).filter((a) => isRiverDirection(a.prompt) && a.values.length === 1).length;
+
+/**
+ * The direction die the table is asking for now, if it is one (prompt 96): the hex whose six neighbours the board
+ * numbers while the die is in the hand.
+ */
+export function directionAsked(held: GameState['awaiting']): { hex: HexId; kind: 'terrain' | 'river' } | null {
+  const hex = steppingInto(held);
+  if (!hex) return null;
+  if (isDirection(held!.prompt.split(' (already')[0])) return { hex, kind: 'terrain' };
+  return isRiverDirection(held!.prompt) ? { hex, kind: 'river' } : null;
 }
 
 /**
@@ -59,12 +98,19 @@ function stepsFor(state: GameState, hex: HexId, directions: number[], from: numb
 export function revealSteps(before: GameState, after: GameState): RevealStep[] {
   const sameEvent = before.awaiting && after.awaiting && before.awaiting.event.id === after.awaiting.event.id;
   const played = directionsRolled(before.awaiting).length;
+  const rivers = riversAnswered(before.awaiting);
   if (isStep(after.awaiting)) {
     const hex = steppingInto(after.awaiting);
-    return hex ? stepsFor(after, hex, directionsRolled(after.awaiting), sameEvent ? played : 0) : [];
+    return hex ? [...stepsFor(after, hex, directionsRolled(after.awaiting), sameEvent ? played : 0), ...riverSteps(hex, answersOf(after.awaiting), sameEvent ? rivers : 0)] : [];
   }
-  const fresh = allRecords(after).slice(allRecords(before).length).filter((r) => r.kind === 'terrain' && r.hex);
-  return fresh.flatMap((r) => stepsFor(after, r.hex as HexId, r.rolls.filter((roll) => roll.label.startsWith('direction')).map((roll) => roll.value), isStep(before.awaiting) && steppingInto(before.awaiting) === r.hex ? played : 0));
+  const wasHere = (hex: string | undefined) => isStep(before.awaiting) && steppingInto(before.awaiting) === hex;
+  const lines = allRecords(after).slice(allRecords(before).length);
+  const terrain = lines.filter((r) => r.kind === 'terrain' && r.hex).flatMap((r) => stepsFor(after, r.hex as HexId, r.rolls.filter((roll) => roll.label.startsWith('direction')).map((roll) => roll.value), wasHere(r.hex) ? played : 0));
+  // A river's dice are told by the asks its lines stand over (a game with physical dice keeps them): the step's last
+  // die in, the ones not yet played out while it was held.
+  const hex = lines.find((r) => r.hex && (r.asks ?? []).some((a) => isRiverDirection(a.prompt)))?.hex as HexId | undefined;
+  const river = hex ? riverSteps(hex, lines.filter((r) => r.hex === hex).flatMap((r) => r.asks ?? []), wasHere(hex) ? rivers : 0) : [];
+  return [...terrain, ...river];
 }
 
 /** "mapped veldt: …" → veldt: the terrain a step's line so far gave its hex, shown while the step is held for more dice. */

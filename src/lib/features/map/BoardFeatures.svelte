@@ -24,21 +24,29 @@
     /** Drawn under a port's mark, and over its name, in the upright frame (the table's chooser halo, fare and hit area). */
     under?: Snippet<[string]>;
     over?: Snippet<[string]>;
+    /**
+     * Which part to draw (PROMPTS.md, prompt 96): the rivers' lines lie under the terrain symbols, so both are seen in
+     * a hex that has both, and everything else (cataracts, names, ports) over them. All of it when not said.
+     */
+    part?: 'rivers' | 'marks' | 'all';
     /** Attributes for a port's group (the chooser's state, for tests and styling). */
     portAttrs?: (id: string) => Record<string, string | boolean | undefined>;
   }
-  let { board, centre, radius, upright = '', rotated = false, chosen = null, under, over, portAttrs }: Props = $props();
+  let { board, centre, radius, upright = '', rotated = false, chosen = null, under, over, portAttrs, part = 'all' }: Props = $props();
 
   const rivers = $derived(board.rivers.map((r) => ({ r, line: pointsOf(riverLine(board, r, centre, radius)) })).filter((x) => x.line));
   const mouths = $derived(board.rivers.filter((r) => !r.joins && r.path.length));
 </script>
 
+{#if part !== 'marks'}
 {#each rivers as { r, line } (r.id)}
   <polyline class="river-bank" points={line} />
 {/each}
 {#each rivers as { r, line } (r.id)}
   <polyline data-testid="river-{r.id}" class="river" class:chosen={r.id === chosen} data-hexes={r.path.join(',')} data-mouth={seaward(board, r) ?? undefined} aria-label="River {r.name}" points={line} />
 {/each}
+{/if}
+{#if part !== 'rivers'}
 {#each board.rivers as r (r.id)}
   {#each r.cataracts as id (id)}
     {@const c = centre(id)}
@@ -76,6 +84,7 @@
     </g>
   </g>
 {/each}
+{/if}
 
 <style>
   /* Nothing drawn here takes a tap: a tap on a river hex must reach the control beneath, and the table's port chooser re-enables its own hit area. */

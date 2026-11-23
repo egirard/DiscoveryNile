@@ -6,7 +6,7 @@
   // The symbols, rivers, cataracts, ports and names are drawn by the parts shared with the map editor (art.ts,
   // TerrainSymbols, BoardFeatures; PROMPTS.md, prompt 52), so the table and the editor show the same map.
   import { BOARD, LAND_HEXES, hexAt, type BoardHex, type PortId } from './manifest';
-  import { DIRECTIONS, hexPoints, parseHexId, type HexId } from './hex';
+  import { DIRECTIONS, hexPoints, neighbour, parseHexId, type HexId } from './hex';
   import rawBoard from './board.json';
   import type { RawBoard } from './editor';
   import { EDGE, HATCH, SYMBOLS, bearing, centreIn, extentsOf, hatchAcross, portLabel } from './art';
@@ -52,12 +52,17 @@
     onpublish?: (hex: HexId) => void;
     /** The direction die being played out (prompt 68): the digit glowing on the compass, the neighbour that way, then the copy or the empty hex. */
     reveal?: { step: RevealStep; phase: RevealPhase; ms: number } | null;
+    /**
+     * The six ways out of a hex, numbered on its neighbours as a die gives them (prompt 96): while a direction die is
+     * asked for, and as it is played out; `rolled` is the number thrown, and `leaving` has them fade as its hex glows.
+     */
+    around?: { hex: HexId; rolled: number | null; leaving: boolean; ms: number } | null;
     /** A hex whose terrain is not drawn yet: its direction die is still being played out. */
     veiled?: HexId | null;
     /** The terrain a step held for more dice has already given its hex, drawn until the step is applied. */
     provisional?: { hex: HexId; terrain: Terrain } | null;
   }
-  let { width, height, touch = 44, tokens = [], portChoices = null, onport, mapped = {}, targets = [], caches = [], onhex, publishable = [], onpublish, reveal = null, veiled = null, provisional = null }: Props = $props();
+  let { width, height, touch = 44, tokens = [], portChoices = null, onport, mapped = {}, targets = [], caches = [], onhex, publishable = [], onpublish, reveal = null, veiled = null, provisional = null, around = null }: Props = $props();
   const terrainFor = (h: BoardHex) => (h.id === veiled ? h.terrain : (mapped[h.id]?.terrain ?? (provisional?.hex === h.id ? provisional.terrain : h.terrain)));
 
   /** The window shown: the land's bounding box with an unmarked margin around it for the names at the coast (prompt 53). */
@@ -162,6 +167,20 @@
         points={hexPoints(c.x, c.y, radius * 0.96)}
       />
     {/each}
+    <!-- The rivers lie under the terrain's symbols (prompt 96), so a hex with both shows both: the printed rivers,
+         then the courses mapped in play. Their cataracts, heights and names are drawn over the symbols as before. -->
+    <BoardFeatures board={rawBoard as RawBoard} {centre} {radius} {upright} {rotated} part="rivers" />
+    {#each Object.entries(mapped) as [id, m] (id)}
+      {#if m.river}
+        {@const c = centre(id as HexId)}
+        <g data-testid="course-{id}" class="course" data-in={m.river.in.join(',')} data-out={m.river.out ?? ''} data-source={m.river.source} data-cataract={m.river.cataract}>
+          {#each [...m.river.in, ...(m.river.out !== null ? [m.river.out] : [])] as d (d)}
+            <polyline class="river-bank" points={segment(c, d)} />
+            <polyline class="river" points={segment(c, d)} />
+          {/each}
+        </g>
+      {/if}
+    {/each}
     {#each LAND_HEXES as h (h.id)}
       {@const t = terrainFor(h)}
       {#if t && SYMBOLS[t].length}
@@ -176,11 +195,7 @@
     {#each Object.entries(mapped) as [id, m] (id)}
       {@const c = centre(id as HexId)}
       {#if m.river}
-        <g data-testid="course-{id}" class="course" data-in={m.river.in.join(',')} data-out={m.river.out ?? ''} data-source={m.river.source} data-cataract={m.river.cataract}>
-          {#each [...m.river.in, ...(m.river.out !== null ? [m.river.out] : [])] as d (d)}
-            <polyline class="river-bank" points={segment(c, d)} />
-            <polyline class="river" points={segment(c, d)} />
-          {/each}
+        <g class="course">
           {#if m.river.source}
             <circle class="source" cx={c.x} cy={c.y} r={radius * 0.22} />
           {/if}
@@ -262,7 +277,7 @@
         onkeydown={(e) => e.key === 'Enter' && onpublish?.(hex)}
       />
     {/each}
-    <BoardFeatures board={rawBoard as RawBoard} {centre} {radius} {upright} {rotated} {under} {over} {portAttrs} />
+    <BoardFeatures board={rawBoard as RawBoard} {centre} {radius} {upright} {rotated} {under} {over} {portAttrs} part="marks" />
     <g class="compass" data-testid="compass" role="img" aria-label="Compass: the directions 1 to 6 around a hex, as a die gives them" transform="translate({compass.x} {compass.y})">
       <polygon class="rose" points={hexPoints(0, 0, radius * 1.1)} />
       {#each DIRECTIONS as d (d)}
@@ -279,11 +294,24 @@
       {@const n = centre(reveal.step.neighbour)}
       {@const c = centre(reveal.step.hex)}
       <g class="reveal" data-testid="terrain-reveal" data-phase={reveal.phase} data-direction={reveal.step.direction} data-hex={reveal.step.hex} data-neighbour={reveal.step.neighbour} data-terrain={reveal.step.terrain ?? 'empty'} data-timed={reveal.ms > 0} style="--ms:{reveal.ms}ms; --dx:{n.x - c.x}px; --dy:{n.y - c.y}px">
-        <polygon class="glow" class:empty={reveal.phase === 'empty'} data-testid="reveal-neighbour" points={hexPoints(n.x, n.y, radius * 0.96)} />
+        <polygon class="glow" class:empty={!reveal.step.valid} class:fading={reveal.phase === 'empty' || (reveal.step.kind === 'river' && reveal.phase === 'hex')} data-testid="reveal-neighbour" data-valid={reveal.step.valid} points={hexPoints(n.x, n.y, radius * 0.96)} />
         {#if reveal.phase === 'copy'}
           <polygon class="hex ghost {reveal.step.terrain}" points={hexPoints(c.x, c.y, radius * 0.96)} />
           <polygon class="glow copied" data-testid="reveal-copied" points={hexPoints(c.x, c.y, radius * 0.96)} />
         {/if}
+      </g>
+    {/if}
+    {#if around}
+      <!-- The ways out of the hex, numbered on its neighbours (prompt 96): faded in as the die is asked for, the
+           number thrown marked, and faded out as its hex glows. -->
+      <g class="around" data-testid="directions-around" data-hex={around.hex} data-rolled={around.rolled ?? ''} data-leaving={around.leaving} data-timed={around.ms > 0} style="--ms:{around.ms}ms">
+        {#each DIRECTIONS as d (d)}
+          {@const n = centre(neighbour(around.hex, d))}
+          <g class="way" class:rolled={around.rolled === d} data-testid="around-{d}" data-direction={d} data-hex={neighbour(around.hex, d)} transform="translate({n.x} {n.y}) {upright}">
+            <circle r={radius * 0.6} />
+            <text font-size={radius * 0.85}>{d}</text>
+          </g>
+        {/each}
       </g>
     {/if}
     {#each tokens as t (t.seat)}
@@ -494,11 +522,61 @@
   .reveal {
     pointer-events: none;
   }
+  /* The hex the die points at glows green when it serves (terrain to copy, somewhere for the river) and red when it
+     does not (prompt 96); the hex explored glows gold as it takes its terrain. */
   .reveal .glow {
+    fill: rgba(46, 174, 96, 0.5);
+    stroke: #2eae60;
+    stroke-width: calc(var(--r) * 0.18);
+    filter: drop-shadow(0 0 calc(var(--r) * 0.6) #2eae60);
+  }
+  .reveal .glow.copied {
     fill: rgba(242, 201, 76, 0.45);
     stroke: #f2c94c;
-    stroke-width: calc(var(--r) * 0.18);
     filter: drop-shadow(0 0 calc(var(--r) * 0.6) #f2c94c);
+  }
+  /* The numbers around the hex: a dark disc and a pale digit, read over any terrain. They fade in (a finite animation
+     that ends shown, so a still picture has them in full) and, leaving, fade out; held still, leaving is a dimmer look. */
+  .around {
+    pointer-events: none;
+  }
+  .around .way circle {
+    fill: rgba(28, 42, 46, 0.82);
+    stroke: #efe6cc;
+    stroke-width: calc(var(--r) * 0.08);
+  }
+  .around .way text {
+    fill: #efe6cc;
+    font-family: 'Nile Sans', 'DejaVu Sans', sans-serif;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .around .way.rolled circle {
+    fill: #f2c94c;
+    stroke: #fff6d6;
+  }
+  .around .way.rolled text {
+    fill: #1c2a2e;
+  }
+  .around[data-leaving='true'] {
+    opacity: 0.35;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .around[data-leaving='false'] {
+      animation: around-in 450ms ease-out;
+    }
+    .around[data-leaving='true'][data-timed='true'] {
+      animation: around-out var(--ms) ease-in forwards;
+    }
+  }
+  @keyframes around-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes around-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
   }
   .reveal .glow.empty {
     fill: rgba(214, 48, 49, 0.6);
@@ -506,7 +584,7 @@
     filter: drop-shadow(0 0 calc(var(--r) * 0.6) #d63031);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .reveal[data-timed='true'] .glow.empty {
+    .reveal[data-timed='true'] .glow.fading {
       animation: reveal-fade var(--ms) ease-in forwards;
     }
     .reveal[data-timed='true'] .ghost {

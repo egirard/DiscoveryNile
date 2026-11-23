@@ -61,7 +61,7 @@
   import DiceResult from '$features/dice/DiceResult.svelte';
   import { RESULT_MS, lingerLines } from '$features/dice/linger';
   import { endsItself, outOfMoves } from '$features/turn/auto-end';
-  import { emptyDirection, emptyText, phasesOf, provisionalTerrain, revealSteps, steppingInto, type RevealPhase, type RevealStep } from '$features/map/reveal';
+  import { directionAsked, emptyDirection, emptyText, phasesOf, provisionalTerrain, revealSteps, steppingInto, type RevealPhase, type RevealStep } from '$features/map/reveal';
   import FirstPlayerRoll from '$features/turn/FirstPlayerRoll.svelte';
   import StatusLine from '$lib/tabletop/StatusLine.svelte';
   import Dicecam from '$features/dice/Dicecam.svelte';
@@ -405,6 +405,30 @@
   /** The hex whose terrain is not drawn yet: its direction is still being played out (until the copy, or the last empty try). */
   // While the copy slides in the hex stays blank beneath it; a held picture of the copy (no motion) shows the terrain arrived.
   const veiledHex = $derived(reveal && (reveal.phase !== 'copy' || reveal.ms > 0) ? reveal.step.hex : null);
+  /**
+   * The ways out of a hex numbered on its neighbours (prompt 96): while the direction just thrown is played out (its
+   * number marked, then fading as its hex glows), and before that while the table asks for the die.
+   */
+  const around = $derived.by(() => {
+    if (reveal) return reveal.phase === 'digit' || reveal.phase === 'hex' ? { hex: reveal.step.hex, rolled: reveal.step.direction as number, leaving: reveal.phase === 'hex', ms: reveal.ms } : null;
+    if (revealQueue.length) return null;
+    const asked = directionAsked(gameState.awaiting);
+    return asked ? { hex: asked.hex, rolled: null, leaving: false, ms: 0 } : null;
+  });
+  /** Where those numbers lie on the page, for the dice panel to stand clear of them. */
+  let aroundRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  $effect(() => {
+    void around?.hex;
+    void viewport.w;
+    void viewport.h;
+    void tick().then(() => {
+      const boxes = [...document.querySelectorAll('[data-testid^="around-"]')].map((n) => n.getBoundingClientRect());
+      if (boxes.length === 0) return void (aroundRect = null);
+      const x = Math.min(...boxes.map((b) => b.left));
+      const y = Math.min(...boxes.map((b) => b.top));
+      aroundRect = { x, y, w: Math.max(...boxes.map((b) => b.right)) - x, h: Math.max(...boxes.map((b) => b.bottom)) - y };
+    });
+  });
   /** The direction just rolled found nothing and another die is asked: said in the dice panel once the red glow has faded. */
   const emptyNote = $derived.by(() => {
     if (reveal || revealQueue.length) return null;
@@ -831,7 +855,7 @@
   data-mm-per-px={k}
 >
   <div class="board" data-testid="board" data-e2e-fit style="inset: {inset.top}px {inset.right}px {inset.bottom}px {inset.left}px">
-    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
+    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
   </div>
 
   {#if canStart}
@@ -859,8 +883,9 @@
 
   {#if awaiting && awaitingSeat}
     <!-- The table stands still until the dice are rolled: nothing else can be tapped, which is also what the reducer says. -->
-    <div class="scrim" class:clear={Boolean(reveal)} data-testid="dice-scrim" aria-hidden="true"></div>
-    <EdgePanel seat={awaitingSeat} {viewport} inset={railDepth + target * 0.4} testid="dice-edge-{awaitingSeat.id}" raised clear={trayRect} faded={Boolean(reveal)}>
+    <!-- While the ways out of a hex are numbered on the board (prompt 96) the board is not dimmed, and the ask stands clear of them. -->
+    <div class="scrim" class:clear={Boolean(reveal) || Boolean(around)} data-testid="dice-scrim" aria-hidden="true"></div>
+    <EdgePanel seat={awaitingSeat} {viewport} inset={railDepth + target * 0.4} testid="dice-edge-{awaitingSeat.id}" raised clear={[trayRect, aroundRect]} faded={Boolean(reveal)}>
       <DicePrompt seat={awaitingSeat.id} prompt={awaiting.prompt} count={awaiting.count} rolled={awaiting.event.type === 'game/started' ? [] : awaiting.rolled} sofar={awaiting.sofar} asked={awaiting.event.type === 'game/started' ? [] : awaiting.asked} have={awaiting.have} status={manual ? 'active' : dicecamStatus} seen={dicecamSeen} stale={dicecamStale} configured={diceTray} {manual} parts={awaiting.parts} note={emptyNote} onroll={(values) => rolled(awaitingSeat!.id, values)} onauto={() => rolledAuto(awaitingSeat!.id)} oncorrect={(roll, anchor) => openDieMenu(awaitingSeat!, roll, anchor)} />
     </EdgePanel>
   {:else if lingering}
