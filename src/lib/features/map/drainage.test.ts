@@ -24,7 +24,7 @@ describe('the hexes connected to each numbered mouth', () => {
       ogooue: { need: 10, have: 3 },
       congo: { need: 25, have: 3 },
       cunene: { need: 10, have: 3 },
-      orange: { need: 14, have: 12 }, // with the Vaal
+      orange: { need: 14, have: 13 }, // with the Vaal
       limpopo: { need: 13, have: 2 },
       zambezi: { need: 16, have: 3 },
       rufiji: { need: 10, have: 3 }

@@ -649,3 +649,15 @@ when a river is known to flow out of the hex, it should be rendered on-screen, e
 can we skip animations during a reload operation?
 
 `Outcome: a table loaded again shows the game as it stands: the direction dice rolled before the reload (terrain and river) are no longer played out one after another on the board, and no card flies. The page plays out only changes within the game it is already showing (table/+page.svelte). Scenario 045 reloads at its end and checks nothing is replayed.`
+
+## 102. 2026-11-24
+
+card animations need an update.  when flipping them over, place the front text on hidden side of the card so when it animates over you can read the text, and have the flipping card animate into the size and location of the final display.
+
+`Outcome: a card tapped turns right over (700 ms): its hidden side carries the very panel that will show it (the donation, the hand dealt or the disaster card), so the words are read as it comes round, and while it turns the card travels from the turn record and grows into that panel's place and size, the panel taking over where the card ends. CardWaiting.svelte; scenario 049 holds the turn part-way with ?card-turn=hold:0.7 (step turning-over).`
+
+## 103. 2026-11-24
+
+the river orange does not flow through an unknown hex.  instead it travels through the two hexes south of that unknown hex
+
+`Outcome: the Orange's printed course no longer crosses the blank hex c12r32: it runs c11r32, c11r33, c12r33, c13r32 through the two veldt hexes south of it (board.json). It is now printed with 13 hexes of its 14 (with the Vaal), so one hex beyond its end satisfies it; scenario 050, which showed the Drainage Basin Rule there, now shows it on the Rufiji at c22r20 from Kilwa (3 of 10).`

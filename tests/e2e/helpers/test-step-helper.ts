@@ -71,6 +71,8 @@ export async function expectInterfaceToFit(page: Page) {
     const target = Math.max(44, parseFloat(getComputedStyle(root).getPropertyValue('--target')) || 0);
     for (const el of root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [role="button"]')) {
       if (!visible(el)) continue;
+      // Nothing inert is a control: a picture of a panel on a card turning over (prompt 102) is not there to be tapped.
+      if (el.closest('[inert]')) continue;
       const r = el.getBoundingClientRect();
       if (outside(r)) failures.push(`${label(el)} control leaves viewport`);
       const c = clippedBy(el);

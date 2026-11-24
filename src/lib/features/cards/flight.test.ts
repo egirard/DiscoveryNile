@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { reduce } from '$lib/game/reduce';
 import { created, event, resetSequence } from '$lib/game/test-fixtures';
-import { DECK_TURN, FLIGHT_MS, cardsDrawn, flightPose, flightSetting } from './flight';
+import { DECK_TURN, FLIGHT_MS, cardsDrawn, flightPose, flightSetting, turnSetting } from './flight';
 
 beforeEach(resetSequence);
 
@@ -70,5 +70,10 @@ describe('how long a card flies', () => {
     expect(flightSetting('?card-flight=250', '0')).toEqual({ ms: 250, hold: null });
     expect(flightSetting('?card-flight=hold', '0')).toEqual({ ms: FLIGHT_MS, hold: 0.5 });
     expect(flightSetting('?card-flight=hold:0.8', '0')).toEqual({ ms: FLIGHT_MS, hold: 0.8 });
+  });
+  it('a card\'s turning over is held only when the address says so', () => {
+    expect(turnSetting('')).toBeNull();
+    expect(turnSetting('?card-turn=hold')).toBe(0.5);
+    expect(turnSetting('?card-turn=hold:0.75')).toBe(0.75);
   });
 });

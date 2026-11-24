@@ -72,8 +72,19 @@ export function flightPose(t: number, from: Point, to: Point, facing: number, st
   return { x: a * from.x + b * cx + c * to.x, y: a * from.y + b * cy + c * to.y, turn: start + round * u || 0, scale: 1 + LIFT * Math.sin(Math.PI * u) };
 }
 
-/** How long a card tapped takes to turn over before it is shown. */
-export const TURN_OVER_MS = 320;
+/** How long a card tapped takes to turn over, growing into the panel that shows it (prompt 102). */
+export const TURN_OVER_MS = 700;
+
+/**
+ * A card's turning over held for a scenario to look at: `?card-turn=hold` or `hold:<t>` stops it at moment t of
+ * the turn (0.5 if not said) until a `card-turn:next` event on the window; else null, and it turns in its own time.
+ */
+export function turnSetting(search: string): number | null {
+  const q = new URLSearchParams(search).get('card-turn');
+  if (!q?.startsWith('hold')) return null;
+  const at = Number(q.split(':')[1]);
+  return Number.isFinite(at) && at >= 0 && at <= 1 ? at : 0.5;
+}
 
 /** How long a card is in the air, and how long after one card the next of the same draw leaves the deck. */
 export const FLIGHT_MS = 900;

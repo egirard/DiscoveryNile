@@ -27,7 +27,7 @@
   import { drainageCounts } from '$features/map/drainage';
   import CardFlight from '$features/cards/CardFlight.svelte';
   import CardWaiting from '$features/cards/CardWaiting.svelte';
-  import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, type Point as TablePoint } from '$features/cards/flight';
+  import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, turnSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
   import TurnControls from '$features/turn/TurnControls.svelte';
   import MovePrompt from '$features/turn/MovePrompt.svelte';
@@ -458,6 +458,7 @@
   // the cards it stands for wait unseen at that seat's edge. Nothing flies while the last turn's result (its hunt)
   // still stands at an edge or the board is playing out a die: the draw waits its turn.
   const CARD_FLIGHT = flightSetting(typeof location === 'undefined' ? '' : location.search, import.meta.env.VITE_CARD_FLIGHT_MS);
+  const CARD_TURN_HOLD = turnSetting(typeof location === 'undefined' ? '' : location.search);
   type Drawn = ReturnType<typeof cardsDrawn>[number];
   interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number }
   interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number }
@@ -497,6 +498,9 @@
       flights = [...flights, ...made];
     });
   });
+  /** The panel a face-down card turns into (prompt 102): the seat's card or hand standing unseen at its edge, or the hand under the roll for first player. */
+  const panelToTurnInto = (seat: string) =>
+    document.querySelector<HTMLElement>(`.landing[data-landing="true"] > [data-testid$="-edge-${seat}"]`) ?? document.querySelector<HTMLElement>(`[data-testid="first-player-edge-${seat}"] .landing[data-landing="true"]`);
   /** A card has landed: the last of its draw leaves one card lying face down on the turn record. */
   function landed(f: Flight) {
     flights = flights.filter((x) => x.id !== f.id);
@@ -1052,7 +1056,7 @@
     <CardFlight seat={f.seat} from={f.from} to={f.to} width={f.width} facing={f.facing} ms={CARD_FLIGHT.ms} delay={f.delay} hold={CARD_FLIGHT.hold} onland={() => landed(f)} />
   {/each}
   {#each waitingCards as w (w.seat)}
-    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
+    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} hold={CARD_TURN_HOLD} target={() => panelToTurnInto(w.seat)} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
   {/each}
 
   <!-- A seat's span: its share of the edge, less the gap at each end along the long edges and less a rail's depth at each end along the short ones, so the corners belong to the long edges' rails; an even number of pixels keeps the centred content on whole pixels. -->

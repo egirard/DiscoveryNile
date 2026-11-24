@@ -58,11 +58,11 @@ test.describe('050 - River drainage', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'River drainage',
-      'The Drainage Basin Rule (prompt 97). A number is printed at the mouth of each river: at least that many hexes of river, swamp, jungle-swamp or lake should be connected to the mouth, and until they are the river may not end in a new hex while there is a hex beside it that it could come from. It branches in two instead: either branch may end, not both. The Orange is printed with 12 hexes of its 14 (the Vaal among them) and ends at c16r31; an expedition from Lourenço Marques maps c15r31 beyond it, the 13th. A mouse resting on a river\'s name brings up the number and the count so far (prompt 98), to check the rule\'s arithmetic by.'
+      'The Drainage Basin Rule (prompt 97). A number is printed at the mouth of each river: at least that many hexes of river, swamp, jungle-swamp or lake should be connected to the mouth, and until they are the river may not end in a new hex while there is a hex beside it that it could come from. It branches in two instead: either branch may end, not both. The Rufiji is printed with 3 hexes of its 10, the last of them, c22r20, a blank hex; an expedition from Kilwa explores it, and the river may not rise there. A mouse resting on a river\'s name brings up the number and the count so far (prompt 98), to check the rule\'s arithmetic by.'
     );
 
-    // Seed 863 as scenarios 023 and 038: bottom-1 pays passage, here to Lourenço Marques, and outfits a party on foot.
-    // Physical dice from the outfitting on, so every die of the step is tapped: the terrain copied from c16r31 (mountain),
+    // Seed 863 as scenarios 023 and 038: bottom-1 pays passage, here to Kilwa, and outfits a party on foot.
+    // Physical dice from the outfitting on, so every die of the step is tapped: the terrain copied from c22r19 (veldt),
     // then the river's branches.
     await page.goto('/table/?new=1&gameId=ABCDE&seed=863&dice=6,6,6,6,1,1,1,1&dice-hunting=1,1');
     await commission(page, 'bottom-1');
@@ -75,13 +75,13 @@ test.describe('050 - River drainage', () => {
     await page.getByTestId('label-river-orange').click();
 
     await steps.step('count-on-hover', {
-      description: 'The mouse rests on the Orange\'s name at its mouth: a small panel says the river must drain 14 hexes and that 12 are connected so far, the printed course with the Vaal. A tap on the name keeps the panel up, as here',
+      description: 'The mouse rests on the Orange\'s name at its mouth: a small panel says the river must drain 14 hexes and that 13 are connected so far, the printed course with the Vaal. A tap on the name keeps the panel up, as here',
       verifications: [
         { spec: 'The popup tells the Orange\'s number and count, and goes when the mouse leaves', check: async () => {
           const popup = page.getByTestId('drainage-popup-orange');
-          await expect(popup).toHaveText('Orange: must drain 14 hexes; 12 connected so far');
+          await expect(popup).toHaveText('Orange: must drain 14 hexes; 13 connected so far');
           await expect(popup).toHaveAttribute('data-need', '14');
-          await expect(popup).toHaveAttribute('data-have', '12');
+          await expect(popup).toHaveAttribute('data-have', '13');
         } },
         { spec: 'Every numbered river tells its own: the Congo 3 of 25; the Nile and the Niger count the hexes printed on the board only, 12 and 5 (prompt 99)', check: async () => {
           for (const [river, words] of [['congo', 'Congo: must drain 25 hexes; 3 connected so far'], ['white-nile', 'White Nile: must drain 35 hexes; 12 connected so far'], ['niger', 'Niger: must drain 6 hexes; 5 connected so far']] as const) {
@@ -101,7 +101,7 @@ test.describe('050 - River drainage', () => {
     await page.mouse.move(5, 5);
     await expect(page.locator('[data-testid^="drainage-popup-"]')).toHaveCount(0);
     await page.getByTestId('sail-bottom-1').click();
-    await page.getByTestId('choose-port-lourenco-marques').click();
+    await page.getByTestId('choose-port-kilwa').click();
     await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page);
@@ -110,48 +110,47 @@ test.describe('050 - River drainage', () => {
     await page.getByTestId('options-se').click();
     await page.getByTestId('dice-mode-real').click();
     await page.getByTestId('options-close').click();
-    // Two printed hexes west along the coast range to the Orange's last hex.
-    await page.getByTestId('move-target-c17r31').click();
-    await page.getByTestId('move-target-c16r31').click();
-    await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c16r31');
+    // Two printed hexes south to the Rufiji, beside its last printed hex.
+    await page.getByTestId('move-target-c23r19').click();
+    await page.getByTestId('move-target-c23r20').click();
+    await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c23r20');
     await passTurn(page);
     await answerAll(page, [[/Hunt/, 4]]);
     await passTurn(page);
     await answerAll(page, []);
     expect((await state(page)).turn).toMatchObject({ current: 'bottom-1', round: 4, phase: 'act' });
-    // West into the blank hex c15r31: not lost; the terrain copied from direction 2, c16r31's mountain; its height.
-    await page.getByTestId('move-target-c15r31').click();
+    // West into the blank hex c22r20, the Rufiji's last printed hex: not lost; the terrain copied from direction 1, c22r19's veldt.
+    await page.getByTestId('move-target-c22r20').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Lost? Roll a D6');
     await roll(page, 6);
-    await roll(page, 2);
-    for (let i = 0; i < 3; i++) await roll(page, 6);
+    await roll(page, 1);
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('first branch');
 
     await steps.step('may-not-end-so-it-branches', {
-      description: 'c15r31 is mountain, and the Orange is known to flow out of it into c16r31. With this hex the river drains 13 hexes of its 14, so it may not rise here: the table says so and asks for a die for the first of two branches, the six ways numbered around the hex',
+      description: 'c22r20 is veldt, and the Rufiji is printed flowing out of it into c23r20. The river drains 3 hexes of its 10, so it may not rise here: the table says so and asks for a die for the first of two branches, the six ways numbered around the hex',
       verifications: [
         { spec: 'The ask is for the first branch and gives the count as its reason', check: async () => {
           const ask = page.getByTestId('dice-ask-bottom-1');
           await expect(ask).toContainText('Where does the river come from? Roll a D6 for its first branch');
-          await expect(ask).toContainText('the Orange drains 13 of 14 hexes, so it branches');
-          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-hex', 'c15r31');
+          await expect(ask).toContainText('the Rufiji drains 3 of 10 hexes, so it branches');
+          await expect(page.getByTestId('directions-around')).toHaveAttribute('data-hex', 'c22r20');
         } },
-        { spec: 'The river known to flow out of the hex is drawn already, out to c16r31 in direction 2, before any of its dice (prompt 100)', check: async () => {
-          const known = page.getByTestId('course-known-c15r31');
+        { spec: 'The river known to flow out of the hex is drawn already, out to c23r20 in direction 2, before any of its dice (prompt 100)', check: async () => {
+          const known = page.getByTestId('course-known-c22r20');
           await expect(known).toHaveAttribute('data-out', '2');
           await expect(known).toHaveAttribute('data-in', '');
           await expect(known.locator('.river')).toHaveCount(1);
         } },
         { spec: 'The hex is still held for its dice: nothing of its river is mapped yet', check: async () => {
           const s = await state(page);
-          expect(s.map['c15r31']).toBeUndefined();
+          expect(s.map['c22r20']).toBeUndefined();
           expect(s.awaiting).not.toBeNull();
           expect(s.diagnostics).toEqual([]);
         } }
       ]
     });
 
-    // A 2 points back at c16r31, where the river goes: nothing for it to come from, and this branch ends.
+    // A 2 points back at c23r20, where the river goes: nothing for it to come from, and this branch ends.
     await roll(page, 2);
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('second branch');
 
@@ -174,32 +173,32 @@ test.describe('050 - River drainage', () => {
     await roll(page, 5);
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Any cataract?');
     // The branch found is drawn at once, while the cataract's die is still asked for (prompt 100).
-    await expect(page.getByTestId('course-known-c15r31')).toHaveAttribute('data-in', '5');
-    await expect(page.getByTestId('course-known-c15r31').locator('.river')).toHaveCount(2);
+    await expect(page.getByTestId('course-known-c22r20')).toHaveAttribute('data-in', '5');
+    await expect(page.getByTestId('course-known-c22r20').locator('.river')).toHaveCount(2);
     await answerAll(page, [[/cataract/, 6], [/natives/, 6]]);
-    await expect.poll(async () => (await state(page)).map['c15r31']?.terrain).toBe('mountain');
-    await page.getByTestId('label-river-orange').click();
-    await expect(page.getByTestId('drainage-popup-orange')).toBeVisible();
+    await expect.poll(async () => (await state(page)).map['c22r20']?.terrain).toBe('veldt');
+    await page.getByTestId('label-river-rufiji').click();
+    await expect(page.getByTestId('drainage-popup-rufiji')).toBeVisible();
 
     await steps.step('river-carried-on', {
-      description: 'The second branch comes from the unexplored hex to the west: the Orange is drawn through c15r31, in from direction 5 and out to c16r31, with no source\'s dot. The mouse on the river\'s name now reads 13 connected of 14',
+      description: 'The second branch comes from the unexplored hex to the west: the Rufiji is drawn through c22r20, in from direction 5 and out to c23r20, with no source\'s dot. The mouse on the river\'s name still reads 3 connected of 10: the hex was one of the three printed',
       verifications: [
         { spec: 'The hex\'s river comes from direction 5 and leaves in direction 2; it is not a source; the river drawn while the hex was held has given way to the mapped one', check: async () => {
-          await expect(page.getByTestId('course-known-c15r31')).toHaveCount(0);
+          await expect(page.getByTestId('course-known-c22r20')).toHaveCount(0);
           const s = await state(page);
-          expect(s.map['c15r31']).toMatchObject({ terrain: 'mountain', river: { in: [5], out: 2, source: false } });
-          await expect(page.getByTestId('course-c15r31')).toHaveAttribute('data-in', '5');
-          await expect(page.getByTestId('course-c15r31')).toHaveAttribute('data-out', '2');
-          await expect(page.getByTestId('course-c15r31')).toHaveAttribute('data-source', 'false');
+          expect(s.map['c22r20']).toMatchObject({ terrain: 'veldt', river: { in: [5], out: 2, source: false } });
+          await expect(page.getByTestId('course-c22r20')).toHaveAttribute('data-in', '5');
+          await expect(page.getByTestId('course-c22r20')).toHaveAttribute('data-out', '2');
+          await expect(page.getByTestId('course-c22r20')).toHaveAttribute('data-source', 'false');
         } },
         { spec: 'The line of the log gives the rule and what each branch did', check: async () => {
           const s = await state(page);
-          const line = s.turn!.log.find((l) => l.kind === 'water' && l.hex === 'c15r31')!;
-          expect(line.outcome).toContain('the Orange drains 13 of 14 hexes, so the river may not rise here and branches: the first branch ends (nothing in direction 2), the second comes from the unexplored hex in direction 5 (not 2)');
+          const line = s.turn!.log.find((l) => l.kind === 'water' && l.hex === 'c22r20')!;
+          expect(line.outcome).toContain('the Rufiji drains 3 of 10 hexes, so the river may not rise here and branches: the first branch ends (nothing in direction 2), the second comes from the unexplored hex in direction 5 (not 2)');
           expect(s.diagnostics).toEqual([]);
         } },
-        { spec: 'The count on the river\'s name has gone up by the hex mapped', check: async () => {
-          await expect(page.getByTestId('drainage-popup-orange')).toHaveText('Orange: must drain 14 hexes; 13 connected so far');
+        { spec: 'The count on the river\'s name is as it was: the hex explored was already one of the printed three', check: async () => {
+          await expect(page.getByTestId('drainage-popup-rufiji')).toHaveText('Rufiji: must drain 10 hexes; 3 connected so far');
         } }
       ]
     });
