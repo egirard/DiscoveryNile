@@ -510,8 +510,12 @@
     const before = lastSeen;
     lastSeen = now;
     if (!before || before === now) return;
-    flyCards(cardsDrawn(before, now));
-    playReveal(revealSteps(before, now));
+    // A game loaded again (the page reloaded, prompt 101) is shown as it stands: nothing that happened before the
+    // table looked is played out again, neither the cards drawn nor the directions rolled.
+    if (before.gameId === now.gameId) {
+      flyCards(cardsDrawn(before, now));
+      playReveal(revealSteps(before, now));
+    }
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
       if (spent) endingItself = spent;

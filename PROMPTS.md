@@ -643,3 +643,9 @@ your nile and niger calculations are wrong.  only count the on-screen printed he
 when a river is known to flow out of the hex, it should be rendered on-screen, even if other details (cataracts, branches, etc) are not yet determined; don't animate a card draw until the last turn's hunt is dismissed; let's change the card draw animation... let's have the card deck be rotated by 90 degrees so that the card back is more complete, let's make the card animate unflipped to the player's turn record, and then animate a flip when the player taps on the card; show musket count on the trade screen so we know how many askari can be hired; was prompted to roll for cataracts in veldt when no river had been rolled for (BUG?)
 
 `Outcome: (1) a river known to flow out of or into the hex being explored is drawn as soon as the step is held for dice, and each branch as it is found (scenario 050). (2) A card draw does not fly while the last turn's result (its hunt) still stands. (3) The deck lies a quarter turn round with the whole back in view; a card flies face down to its player's turn record, waits there, and turns over when tapped (scenario 049, rewritten). (4) The trade panel shows the spare muskets beside the gifts (scenario 019). (5) The cataract ask was not a bug: at c22r21 the Rufiji ran on from its printed end without a die, so nothing had announced the river; item 1 now shows it. The ask's wording is unchanged.`
+
+## 101. 2026-11-24
+
+can we skip animations during a reload operation?
+
+`Outcome: a table loaded again shows the game as it stands: the direction dice rolled before the reload (terrain and river) are no longer played out one after another on the board, and no card flies. The page plays out only changes within the game it is already showing (table/+page.svelte). Scenario 045 reloads at its end and checks nothing is replayed.`

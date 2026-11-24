@@ -311,6 +311,30 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     expect(s.map['c3r6']).toMatchObject({ terrain: 'jungle' });
     expect(s.turn!.log.find((l) => l.kind === 'terrain')!.outcome).toBe('mapped jungle: nothing mapped in direction 2, rolled again; jungle copied from the neighbour in direction 5');
 
+    // The table loaded again (prompt 101): the game is shown as it stands, and no die rolled before is played out
+    // again. Held as this scenario holds it, a reveal begun here would stand for ever.
+    await page.reload();
+    await expect(page.getByTestId('board-token-bottom-1')).toBeVisible();
+    await expect.poll(async () => (await state(page)).map['c3r6']?.terrain).toBe('jungle');
+
+    await steps.step('loaded-again-nothing-replayed', {
+      description: 'The page is loaded again. The board shows the game as it stands: the hex explored has its jungle, and none of the dice rolled before the reload is played out a second time',
+      verifications: [
+        { spec: 'No reveal is playing, no way is numbered and no digit glows; the hex explored is drawn with its terrain', check: async () => {
+          await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
+          await expect(page.getByTestId('directions-around')).toHaveCount(0);
+          await expect(page.getByTestId('compass-rolled')).toHaveCount(0);
+          await expect(page.getByTestId('reveal-neighbour')).toHaveCount(0);
+          await expect(page.getByTestId('reveal-copied')).toHaveCount(0);
+          expect((await state(page)).map['c3r6']).toMatchObject({ terrain: 'jungle' });
+        } },
+        { spec: 'No card flies or lies face down', check: async () => {
+          await expect(page.locator('[data-testid^="card-flight-"]')).toHaveCount(0);
+          await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(0);
+        } }
+      ]
+    });
+
     steps.generateDocs();
   });
 });
