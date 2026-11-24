@@ -136,6 +136,12 @@ test.describe('050 - River drainage', () => {
           await expect(ask).toContainText('the Orange drains 13 of 14 hexes, so it branches');
           await expect(page.getByTestId('directions-around')).toHaveAttribute('data-hex', 'c15r31');
         } },
+        { spec: 'The river known to flow out of the hex is drawn already, out to c16r31 in direction 2, before any of its dice (prompt 100)', check: async () => {
+          const known = page.getByTestId('course-known-c15r31');
+          await expect(known).toHaveAttribute('data-out', '2');
+          await expect(known).toHaveAttribute('data-in', '');
+          await expect(known.locator('.river')).toHaveCount(1);
+        } },
         { spec: 'The hex is still held for its dice: nothing of its river is mapped yet', check: async () => {
           const s = await state(page);
           expect(s.map['c15r31']).toBeUndefined();
@@ -167,6 +173,9 @@ test.describe('050 - River drainage', () => {
     await expect(page.getByTestId('dice-edge-bottom-1')).toContainText('Not in direction 2. Roll a D6 again.');
     await roll(page, 5);
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Any cataract?');
+    // The branch found is drawn at once, while the cataract's die is still asked for (prompt 100).
+    await expect(page.getByTestId('course-known-c15r31')).toHaveAttribute('data-in', '5');
+    await expect(page.getByTestId('course-known-c15r31').locator('.river')).toHaveCount(2);
     await answerAll(page, [[/cataract/, 6], [/natives/, 6]]);
     await expect.poll(async () => (await state(page)).map['c15r31']?.terrain).toBe('mountain');
     await page.getByTestId('label-river-orange').click();
@@ -175,7 +184,8 @@ test.describe('050 - River drainage', () => {
     await steps.step('river-carried-on', {
       description: 'The second branch comes from the unexplored hex to the west: the Orange is drawn through c15r31, in from direction 5 and out to c16r31, with no source\'s dot. The mouse on the river\'s name now reads 13 connected of 14',
       verifications: [
-        { spec: 'The hex\'s river comes from direction 5 and leaves in direction 2; it is not a source', check: async () => {
+        { spec: 'The hex\'s river comes from direction 5 and leaves in direction 2; it is not a source; the river drawn while the hex was held has given way to the mapped one', check: async () => {
+          await expect(page.getByTestId('course-known-c15r31')).toHaveCount(0);
           const s = await state(page);
           expect(s.map['c15r31']).toMatchObject({ terrain: 'mountain', river: { in: [5], out: 2, source: false } });
           await expect(page.getByTestId('course-c15r31')).toHaveAttribute('data-in', '5');

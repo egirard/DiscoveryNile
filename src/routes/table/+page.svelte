@@ -26,6 +26,7 @@
   import DeckStack from '$features/cards/DeckStack.svelte';
   import { drainageCounts } from '$features/map/drainage';
   import CardFlight from '$features/cards/CardFlight.svelte';
+  import CardWaiting from '$features/cards/CardWaiting.svelte';
   import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
   import TurnControls from '$features/turn/TurnControls.svelte';
@@ -49,7 +50,7 @@
   import type { Item } from '$features/expedition/prices';
   import ReorganisePanel from '$features/expedition/ReorganisePanel.svelte';
   import type { Purchases } from '$features/expedition/prices';
-  import { moveTargets, researchPending, standingHex } from '$features/exploration/reducer';
+  import { moveTargets, researchPending, standingHex, riverKnownSoFar } from '$features/exploration/reducer';
   import RollLog from '$features/exploration/RollLog.svelte';
   import Tally from '$features/scoring/Tally.svelte';
   import { publishable, scoreOf } from '$features/scoring/score';
@@ -452,35 +453,56 @@
     endingItself = null;
     if (seat && outOfMoves(gameState) === seat.id) void endTurn(seat);
   });
-  // Cards drawn fly from the deck to the player who drew them (prompt 95): each flight a card in the air, and while
-  // any is on its way to a seat the cards it stands for wait unseen at that seat's edge.
+  // Cards drawn fly from the deck to the player who drew them (prompts 95 and 100): each flight a card in the air,
+  // face down, to that player's turn record, where it lies until the player taps it and it turns over. Until then
+  // the cards it stands for wait unseen at that seat's edge. Nothing flies while the last turn's result (its hunt)
+  // still stands at an edge or the board is playing out a die: the draw waits its turn.
   const CARD_FLIGHT = flightSetting(typeof location === 'undefined' ? '' : location.search, import.meta.env.VITE_CARD_FLIGHT_MS);
-  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number }
+  type Drawn = ReturnType<typeof cardsDrawn>[number];
+  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number }
+  interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number }
+  let pendingDraws = $state<Drawn[]>([]);
   let flights = $state<Flight[]>([]);
+  let waitingCards = $state<Waiting[]>([]);
   let flightId = 0;
-  const landing = $derived(new Set(flights.map((f) => f.seat)));
-  const centreOf = (el: Element | null): (TablePoint & { width: number }) | null => {
+  /** Seats whose cards are not yet to be seen: drawn and waiting to fly, in the air, or lying face down. */
+  const landing = $derived(new Set([...pendingDraws.map((d) => d.seat), ...flights.map((f) => f.seat), ...waitingCards.map((w) => w.seat)]));
+  const centreOf = (el: Element | null): (TablePoint & { width: number; height: number }) | null => {
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return r.width === 0 ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width };
+    return r.width === 0 ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
   };
-  async function flyCards(drawn: ReturnType<typeof cardsDrawn>) {
+  function flyCards(drawn: Drawn[]) {
     if (CARD_FLIGHT.ms === 0 || drawn.length === 0) return;
-    // The seats flown to are marked at once, so their cards are not seen before the first card lands.
-    const marks = drawn.map((d) => ({ id: ++flightId, seat: d.seat, from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, width: 0, facing: 0, delay: 0 }));
-    flights = [...flights, ...marks];
-    await tick();
-    const deck = centreOf(document.querySelector('[data-testid="deck"]'));
-    const made: Flight[] = [];
-    for (const d of drawn) {
-      const seat = seats.find((s) => s.id === d.seat);
-      // In front of the player: where the cards will be shown, or the seat's rail when another panel has the edge.
-      const to = centreOf(document.querySelector(`[data-testid="${d.kind === 'disaster' ? 'disaster-edge' : 'donations'}-${d.seat}"]`)) ?? centreOf(document.querySelector(`[data-testid="seat-rail-${d.seat}"]`));
-      if (!deck || !seat || !to) continue;
-      for (let i = 0; i < Math.min(d.count, MOST_FLIGHTS); i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width: deck.width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS });
-    }
-    const placeholders = new Set(marks.map((m) => m.id));
-    flights = [...flights.filter((f) => !placeholders.has(f.id)), ...made];
+    pendingDraws = [...pendingDraws, ...drawn];
+  }
+  $effect(() => {
+    if (pendingDraws.length === 0 || lingering || reveal || revealQueue.length) return;
+    const drawn = pendingDraws;
+    void tick().then(() => {
+      if (pendingDraws !== drawn) return;
+      const deck = centreOf(document.querySelector('[data-testid="deck"]'));
+      const made: Flight[] = [];
+      for (const d of drawn) {
+        const seat = seats.find((s) => s.id === d.seat);
+        // The player's turn record on the rail, or the rail itself before the seat has a line to its name.
+        const to = centreOf(document.querySelector(`[data-testid="roll-log-${d.seat}"]`)) ?? centreOf(document.querySelector(`[data-testid="seat-rail-${d.seat}"]`));
+        if (!deck || !seat || !to) continue;
+        // The deck lies on its end: a card's length is the longer side of its box.
+        const width = Math.max(deck.width, deck.height);
+        const n = Math.min(d.count, MOST_FLIGHTS);
+        for (let i = 0; i < n; i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS, count: d.count });
+      }
+      pendingDraws = [];
+      flights = [...flights, ...made];
+    });
+  });
+  /** A card has landed: the last of its draw leaves one card lying face down on the turn record. */
+  function landed(f: Flight) {
+    flights = flights.filter((x) => x.id !== f.id);
+    if (flights.some((x) => x.seat === f.seat)) return;
+    const earlier = waitingCards.find((w) => w.seat === f.seat);
+    waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0) }];
   }
   let lastSeen: GameState | null = null;
   $effect(() => {
@@ -488,7 +510,7 @@
     const before = lastSeen;
     lastSeen = now;
     if (!before || before === now) return;
-    void flyCards(cardsDrawn(before, now));
+    flyCards(cardsDrawn(before, now));
     playReveal(revealSteps(before, now));
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -856,7 +878,7 @@
   data-mm-per-px={k}
 >
   <div class="board" data-testid="board" data-e2e-fit style="inset: {inset.top}px {inset.right}px {inset.bottom}px {inset.left}px">
-    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} drained={drainageCounts(gameState.map)} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
+    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} flowing={riverKnownSoFar(gameState)} drained={drainageCounts(gameState.map)} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
   </div>
 
   {#if canStart}
@@ -1023,9 +1045,10 @@
     </div>
   {/if}
   {#each flights as f (f.id)}
-    {#if f.width > 0}
-      <CardFlight seat={f.seat} from={f.from} to={f.to} width={f.width} facing={f.facing} ms={CARD_FLIGHT.ms} delay={f.delay} hold={CARD_FLIGHT.hold} onland={() => (flights = flights.filter((x) => x.id !== f.id))} />
-    {/if}
+    <CardFlight seat={f.seat} from={f.from} to={f.to} width={f.width} facing={f.facing} ms={CARD_FLIGHT.ms} delay={f.delay} hold={CARD_FLIGHT.hold} onland={() => landed(f)} />
+  {/each}
+  {#each waitingCards as w (w.seat)}
+    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
   {/each}
 
   <!-- A seat's span: its share of the edge, less the gap at each end along the long edges and less a rail's depth at each end along the short ones, so the corners belong to the long edges' rails; an even number of pixels keeps the centred content on whole pixels. -->

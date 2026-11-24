@@ -4,7 +4,8 @@ import type { SeatId } from '$lib/tabletop/seats';
 import type { Roll } from '$features/map/generate';
 import { BOARD, hexAt, isLand, type Terrain } from '$features/map/manifest';
 import { generateTerrain, lostCheck, terrainLookup, terrainName } from '$features/map/generate';
-import { directionTo, neighbours, opposite, type Direction, type HexId } from '$features/map/hex';
+import { DIRECTIONS, directionTo, neighbour, neighbours, opposite, type Direction, type HexId } from '$features/map/hex';
+import { answersOf, provisionalTerrain, steppingInto } from '$features/map/reveal';
 import { basins, spilling } from '$features/map/drainage';
 import { PEAK_POINTS, printedCourse, recordStanding, resolveWater, riverDirection, isWater, type HexKnowledge, type RiverCourse } from '$features/map/rivers';
 import { RIVERS } from '$features/map/manifest';
@@ -75,6 +76,44 @@ export function knowledgeOf(state: GameState): (id: HexId) => HexKnowledge | nul
     if (printed) return { terrain: printed, mapped: true, river: printedCourse(id), needsContinuation: needsContinuation(state, id) || forced(id), basin: basinOf(id), spills: false };
     return { terrain: null, mapped: false, river: null, needsContinuation: false };
   };
+}
+
+/**
+ * The river already known in the hex a step is held in for dice (PROMPTS.md, prompt 100): the ways it is known to
+ * leave and arrive by its neighbours (a river beside it that comes from this hex or runs into it, a printed river's
+ * end, water the Drainage Basin Rule carries it on from) and by the river dice answered so far. Drawn at once, before
+ * its branches and its cataract are rolled. Null when no river is known yet, or the hex is turning out to be water.
+ */
+export function riverKnownSoFar(state: GameState): { hex: HexId; in: Direction[]; out: Direction[] } | null {
+  const held = state.awaiting;
+  const hex = steppingInto(held);
+  if (!hex || state.map[hex]) return null;
+  if (isWater(provisionalTerrain(held)?.terrain ?? null)) return null;
+  const know = knowledgeOf(state);
+  const ins: Direction[] = [];
+  const outs: Direction[] = [];
+  let lakeOut = false;
+  let lakeIn = false;
+  for (const d of DIRECTIONS) {
+    const n = neighbour(hex, d);
+    const k = isLand(n) ? know(n) : null;
+    if (!k) continue;
+    const back = opposite(d);
+    const water = isWater(k.terrain);
+    if (k.river?.in.includes(back)) outs.push(d);
+    else if (k.needsContinuation && !(water && lakeOut)) { outs.push(d); lakeOut = lakeOut || water; }
+    if (k.river?.out === back) ins.push(d);
+    else if (k.spills && water && !lakeIn) { ins.push(d); lakeIn = true; }
+  }
+  // Several rivers leaving make the hex water: no course to draw.
+  if (outs.length >= 2) return null;
+  for (const a of answersOf(held)) {
+    if (a.values.length !== 1 || /Not in direction|Nothing in direction|is mapped land/.test(a.result)) continue;
+    const d = a.values[0] as Direction;
+    if (a.prompt.startsWith('Where does the river come from?') && !ins.includes(d)) ins.push(d);
+    else if ((a.prompt.startsWith('Where does the river flow on?') || a.prompt.startsWith('Which way does it flow?')) && !outs.includes(d)) outs.push(d);
+  }
+  return ins.length || outs.length ? { hex, in: ins, out: outs } : null;
 }
 
 /** The specialties still owed to the hex the explorer stands on (rules §9: a turn each for zoology and geology). */

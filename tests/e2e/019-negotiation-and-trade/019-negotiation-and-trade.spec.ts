@@ -91,6 +91,9 @@ test.describe('019 - Negotiation and trade', () => {
           peopleBefore = chart.askaris + chart.bearers + chart.guides + 1;
           await expect(page.getByTestId('trade-capacity-bottom-1')).toHaveAttribute('data-people', String(peopleBefore));
           await expect(page.getByTestId('trade-panel-bottom-1').getByTestId('mode-foot-bottom-1')).toBeVisible();
+          // The spare muskets stand beside the gifts (prompt 100): an askari hired takes one.
+          await expect(page.getByTestId('trade-muskets-bottom-1')).toHaveAttribute('data-count', String(chart.muskets));
+          await expect(page.getByTestId('trade-muskets-bottom-1')).toContainText(`${chart.muskets} musket`);
           expect(s.tribes[1].negotiatedBy).toEqual(['bottom-1']);
           expect(s.diagnostics).toEqual([]);
         } }

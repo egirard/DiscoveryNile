@@ -57,6 +57,8 @@
      * asked for, and as it is played out; `rolled` is the number thrown, and `leaving` has them fade as its hex glows.
      */
     around?: { hex: HexId; rolled: number | null; leaving: boolean; ms: number } | null;
+    /** The river already known in the hex held for dice (prompt 100): the ways it is known to come and go, drawn at once. */
+    flowing?: { hex: HexId; in: number[]; out: number[] } | null;
     /** Each numbered river's drainage count (prompt 98), shown when a mouse rests on the river's name. */
     drained?: Record<string, { need: number; have: number }> | null;
     /** A hex whose terrain is not drawn yet: its direction die is still being played out. */
@@ -64,7 +66,7 @@
     /** The terrain a step held for more dice has already given its hex, drawn until the step is applied. */
     provisional?: { hex: HexId; terrain: Terrain } | null;
   }
-  let { width, height, touch = 44, tokens = [], portChoices = null, onport, mapped = {}, targets = [], caches = [], onhex, publishable = [], onpublish, reveal = null, veiled = null, provisional = null, around = null, drained = null }: Props = $props();
+  let { width, height, touch = 44, tokens = [], portChoices = null, onport, mapped = {}, targets = [], caches = [], onhex, publishable = [], onpublish, reveal = null, veiled = null, provisional = null, around = null, drained = null, flowing = null }: Props = $props();
   const terrainFor = (h: BoardHex) => (h.id === veiled ? h.terrain : (mapped[h.id]?.terrain ?? (provisional?.hex === h.id ? provisional.terrain : h.terrain)));
 
   /** The window shown: the land's bounding box with an unmarked margin around it for the names at the coast (prompt 53). */
@@ -183,6 +185,16 @@
         </g>
       {/if}
     {/each}
+    {#if flowing}
+      <!-- The river known so far in the hex being explored (prompt 100): out of it and into it, before its other dice. -->
+      {@const c = centre(flowing.hex)}
+      <g data-testid="course-known-{flowing.hex}" class="course" data-in={flowing.in.join(',')} data-out={flowing.out.join(',')}>
+        {#each [...flowing.in, ...flowing.out] as d (d)}
+          <polyline class="river-bank" points={segment(c, d)} />
+          <polyline class="river" points={segment(c, d)} />
+        {/each}
+      </g>
+    {/if}
     {#each LAND_HEXES as h (h.id)}
       {@const t = terrainFor(h)}
       {#if t && SYMBOLS[t].length}

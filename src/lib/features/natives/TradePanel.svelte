@@ -37,8 +37,9 @@
       : item === 'food' ? `Buy ${price} rations for one gift` : `Buy ${one(item)} for ${gifts(price)}${item === 'askaris' ? ' and a musket' : ''}`;
 </script>
 
-<div class="trade" data-testid="trade-panel-{seat}" role="group" aria-label="Trade with the tribe: gifts {chart.gifts}">
-  <p class="heading"><Icon name="gifts" size="1em" /> {chart.gifts} gifts</p>
+<div class="trade" data-testid="trade-panel-{seat}" role="group" aria-label="Trade with the tribe: gifts {chart.gifts}, muskets {chart.muskets}">
+  <!-- The muskets stand beside the gifts (prompt 100): an askari hired takes one, so they say how many can be. -->
+  <p class="heading"><Icon name="gifts" size="1em" /> {chart.gifts} gifts <span class="muskets" data-testid="trade-muskets-{seat}" data-count={chart.muskets} aria-label="{chart.muskets} spare {chart.muskets === 1 ? 'musket' : 'muskets'}: an askari hired takes one"><Icon name="muskets" size="1em" /> {chart.muskets} {chart.muskets === 1 ? 'musket' : 'muskets'}</span></p>
   <MovementNotes {chart} {seat} testid="trade-capacity" />
   {#each rows as [item, price] (item)}
     <div class="row" data-testid="trade-row-{item}-{seat}" data-bought={bought[item] ?? 0} data-sold={sold[item] ?? 0}>
@@ -65,6 +66,10 @@
     width: calc(var(--target) * 7.5);
     font-family: 'Nile Sans', 'DejaVu Sans', sans-serif;
     color: var(--ink);
+  }
+  .muskets {
+    margin-left: 1em;
+    white-space: nowrap;
   }
   .heading {
     margin: 0;

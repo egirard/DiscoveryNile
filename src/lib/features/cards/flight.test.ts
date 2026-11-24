@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { reduce } from '$lib/game/reduce';
 import { created, event, resetSequence } from '$lib/game/test-fixtures';
-import { FLIGHT_MS, FLIP_FROM, FLIP_TO, cardsDrawn, flightPose, flightSetting } from './flight';
+import { DECK_TURN, FLIGHT_MS, cardsDrawn, flightPose, flightSetting } from './flight';
 
 beforeEach(resetSequence);
 
@@ -43,29 +43,23 @@ describe('which cards a change drew', () => {
 describe('where a flying card is', () => {
   const from = { x: 100, y: 100 };
   const to = { x: 500, y: 400 };
-  it('leaves the deck face down and unturned, and lands face up turned to its player', () => {
-    expect(flightPose(0, from, to, 180)).toEqual({ x: 100, y: 100, turn: 0, flip: 0, scale: 1 });
+  it('leaves the deck turned as the deck lies, a quarter turn, and lands turned to its player, the shorter way round', () => {
+    expect(flightPose(0, from, to, 180)).toEqual({ x: 100, y: 100, turn: DECK_TURN, scale: 1 });
     const end = flightPose(1, from, to, 180);
-    expect(end).toMatchObject({ x: 500, y: 400, flip: 180 });
-    expect(Math.abs(end.turn)).toBe(180);
+    expect(end).toMatchObject({ x: 500, y: 400, turn: 180 });
     expect(end.scale).toBeCloseTo(1);
-    // A quarter turn goes the shorter way round.
-    expect(flightPose(1, from, to, 270).turn).toBe(-90);
-    expect(flightPose(1, from, to, 90).turn).toBe(90);
+    expect(flightPose(1, from, to, 0).turn).toBe(0);
+    // A half turn away (270° from the deck's 90°) either way round is as short: it lands at 270°, however counted.
+    expect((((flightPose(1, from, to, 270).turn % 360) + 360) % 360)).toBe(270);
   });
-  it('flies an arc, off the straight line and lifted at its height, and turns over through the middle', () => {
+  it('flies an arc, off the straight line and lifted at its height, face down all the way (prompt 100)', () => {
     const mid = flightPose(0.5, from, to, 0);
     // The straight line's middle is (300, 250): the arc is off it, square to the heading.
     const off = Math.hypot(mid.x - 300, mid.y - 250);
     expect(off).toBeGreaterThan(40);
     expect((mid.x - 300) * 400 + (mid.y - 250) * 300).toBeCloseTo(0);
     expect(mid.scale).toBeGreaterThan(1.25);
-    expect(mid.flip).toBe(90);
-    // Face down through the first third, face up through the last.
-    expect(flightPose(0.3, from, to, 0).flip).toBe(0);
-    expect(flightPose(0.7, from, to, 0).flip).toBe(180);
-    expect(FLIP_FROM).toBeLessThan(0.5);
-    expect(FLIP_TO).toBeGreaterThan(0.5);
+    expect(mid).not.toHaveProperty('flip');
   });
 });
 
