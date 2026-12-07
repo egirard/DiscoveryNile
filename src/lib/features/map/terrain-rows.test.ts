@@ -1,4 +1,4 @@
-// The random terrain table beside the hex explored (PROMPTS.md, prompt 108): the pure part.
+// The random terrain table beside the hex explored (PROMPTS.md, prompt 108): the rows of the tables.
 import { describe, expect, it } from 'vitest';
 import { mixedRows, randomRows, type TerrainLookup } from './generate';
 import { neighbour, type HexId } from './hex';

@@ -338,6 +338,8 @@ export interface AwaitingDice {
   sofar: RollRecord[];
   /** The asks already answered for the held event that no line so far accounts for (prompt 81), each with what its dice meant. */
   asked?: Asked[];
+  /** For an ask of one die: what each face, 1 to 6, would mean, in the words of its answered line (prompt 113), for the box beside the hex. */
+  faces?: string[];
 }
 
 export interface GameEnd {

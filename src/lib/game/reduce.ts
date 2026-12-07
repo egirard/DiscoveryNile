@@ -1,6 +1,6 @@
 import { REDUCER_VERSION, SCHEMA_VERSION, type GameEvent } from './events';
 import { initialState, type AwaitingDice, type GameState, type RollRecord } from './state';
-import { DiceNeeded, generated, settled, withPhysical, withRolled, type DieSource } from './random';
+import { DiceNeeded, generated, settled, withPhysical, withRolled, type DiceAsk, type DieSource } from './random';
 import { allRecords, attachAsks, readOf, tagNew, tagRolls } from './sources';
 import { askWhat } from '$features/dice/prompt';
 import { reduceSeats } from '$features/seats/reducer';
@@ -89,6 +89,16 @@ export function reduceOne(state: GameState, event: GameEvent): GameState {
   return resume(state, event, []);
 }
 
+/** What each face of a one-die ask would mean, as its answered line would say it; nothing for an ask that does not say. */
+function facesOf(count: number, ask: DiceAsk): { faces?: string[] } {
+  if (count !== 1 || !ask.result) return {};
+  try {
+    return { faces: [1, 2, 3, 4, 5, 6].map((v) => ask.result!([v])) };
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Apply an event, or hold it for the dice it needs: a rule that reaches a physical roll with nothing rolled yet
  * throws `DiceNeeded` before anything is changed, and the table asks the seat for that throw. Once the dice
@@ -113,7 +123,7 @@ function resume(state: GameState, event: GameEvent, rolled: AwaitingDice['rolled
     const making = (e.making ?? []).map((m): RollRecord => ({ ...m, seat }));
     // Each line so far keeps the asks its dice answered, with what they meant (prompt 81); the asks no line accounts for yet stand alone.
     const told = attachAsks([...stood, ...(e.sofar ?? []), ...making], e.read ?? [], e.asked ?? []);
-    return { ...state, awaiting: { event, seat, stream: e.stream, count: e.count, prompt: promptText(e.count, e.ask), rolled, have: [], ...(e.ask.parts && e.count > 1 ? { parts: true as const } : {}), at: e.at, sofar: told.records, ...(told.loose.length ? { asked: told.loose } : {}) } };
+    return { ...state, awaiting: { event, seat, stream: e.stream, count: e.count, prompt: promptText(e.count, e.ask), rolled, have: [], ...(e.ask.parts && e.count > 1 ? { parts: true as const } : {}), at: e.at, sofar: told.records, ...(told.loose.length ? { asked: told.loose } : {}), ...facesOf(e.count, e.ask) } };
   }
 }
 

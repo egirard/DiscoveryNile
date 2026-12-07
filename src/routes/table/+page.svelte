@@ -42,8 +42,8 @@
   import ExpeditionChart from '$features/expedition/ExpeditionChart.svelte';
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
-  import TerrainTable from '$features/map/TerrainTable.svelte';
-  import { tableDecided, terrainTable, type TerrainTable as TerrainTableState } from '$features/map/terrain-table';
+  import RollBox from '$features/dice/RollBox.svelte';
+  import { answeredColumn, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, type Boxed } from '$features/dice/roll-box';
   import DisasterCard from '$features/disasters/DisasterCard.svelte';
   import { situationOf } from '$features/disasters/draw';
   import { applies as disasterApplies } from '$features/disasters/resolve';
@@ -489,22 +489,40 @@
       aroundRect = { x, y, w: Math.max(...boxes.map((b) => b.right)) - x, h: Math.max(...boxes.map((b) => b.bottom)) - y };
     });
   });
-  // The random terrain table beside the hex explored (prompt 108): while its die is asked for (and the second die of
-  // a mixture), once the directions before it have been played out; and when the last die has decided the hex, for a
-  // moment more with what was thrown marked. A scenario holding the reveal moves it on with `terrain-reveal:next`.
-  let decidedTable = $state<TerrainTableState | null>(null);
-  const liveTable = $derived(terrainTable(gameState));
-  const tableShown = $derived(reveal || revealQueue.length ? null : liveTable?.live ? liveTable : decidedTable);
-  const tableSeat = $derived(tableShown ? (seats.find((s) => s.id === tableShown.seat) ?? null) : null);
-  let tableRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
-  $effect(() => {
-    if (liveTable?.live && decidedTable) decidedTable = null;
+  // The box beside the hex (prompts 108, 112 and 113): a column for the ask now standing that concerns a hex (the
+  // lost check, the terrain table, a cataract, the mountain's height, the natives and how they take the expedition),
+  // once the directions before it have been played out; and each column answered stays up to four seconds with its
+  // dice and what they meant, beside the next. The terrain table stays as long as its second die is still asked for.
+  // `?roll-box=<ms>` sets the time (`hold` keeps the columns until a `roll-box:next` event on the window), else the
+  // build's (`VITE_ROLL_BOX_MS=0` in the E2E build: an answered column goes at once), else four seconds.
+  const ROLL_BOX = timing(typeof location === 'undefined' ? '' : location.search, 'roll-box', import.meta.env.VITE_ROLL_BOX_MS, ROLL_BOX_MS);
+  let answeredBoxes = $state<(Boxed & { expired: boolean })[]>([]);
+  function keepAnswered(boxes: Boxed[]) {
+    if (boxes.length === 0) return;
+    const keys = boxes.map((b) => b.column.key);
+    // With no time to stay (the scenarios' build) a column is spent at once: only the terrain table, kept for its second die, outlives its throw.
+    const spent = ROLL_BOX.ms === 0 && !ROLL_BOX.hold;
+    answeredBoxes = [...answeredBoxes.filter((a) => a.hex === boxes[0].hex && !keys.includes(a.column.key)), ...boxes.map((b) => ({ ...b, expired: spent }))];
+    if (!ROLL_BOX.hold && !spent) setTimeout(() => (answeredBoxes = answeredBoxes.map((a) => (keys.includes(a.column.key) ? { ...a, expired: true } : a))), ROLL_BOX.ms);
+  }
+  const liveBox = $derived(pendingColumn(gameState));
+  const rollBox = $derived.by(() => {
+    // Not while a direction is asked for or played out: the board is numbered around the hex then.
+    if (reveal || revealQueue.length || around) return null;
+    const live = liveBox;
+    // Its time up, a column goes, but the terrain table waits for the die that may change what it gave.
+    const kept = answeredBoxes.filter((a) => (!live || a.hex === live.hex) && (!a.expired || (isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading))));
+    const at = live ?? kept[0];
+    return at ? { hex: at.hex, seat: at.seat, columns: [...kept.slice(-2).map((a) => a.column), ...(live ? [live.column] : [])] } : null; // the two last answered at most, and the ask
   });
+  const rollBoxSeat = $derived(rollBox ? (seats.find((s) => s.id === rollBox.seat) ?? null) : null);
+  let tableRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  // Columns whose time is up are dropped once nothing keeps them.
   $effect(() => {
-    if (!decidedTable || reveal || revealQueue.length || TERRAIN_REVEAL_MS === null) return;
-    const shown = decidedTable;
-    const t = setTimeout(() => { if (decidedTable === shown) decidedTable = null; }, TERRAIN_REVEAL_MS * 3);
-    return () => clearTimeout(t);
+    const live = liveBox;
+    if (answeredBoxes.some((a) => a.expired && !(isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading)))) {
+      answeredBoxes = answeredBoxes.filter((a) => !a.expired || (isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading)));
+    }
   });
   /** The direction just rolled found nothing and another die is asked: said in the dice panel once the red glow has faded. */
   const emptyNote = $derived.by(() => {
@@ -658,12 +676,10 @@
       flyCards(cardsDrawn(before, now).filter((d) => !(row && d.kind === 'donation' && d.seat === row.seat)));
       if (row) dealCards(row.seat, row.ids);
       playReveal(revealSteps(before, now));
-      // The last die of the terrain table decided the hex: the table stays a moment with its rows marked.
-      if (TERRAIN_REVEAL_MS !== 0 && !terrainTable(now)?.live) {
-        const held = terrainTable(before)?.live ? terrainTable(now) : null;
-        const decided = held ?? tableDecided(before, now);
-        if (decided) decidedTable = decided;
-      }
+      // The dice of an ask beside a hex are in: its column stays a while with them. With the table's own dice no
+      // ask stood, and the terrain table is shown as it was decided.
+      const answered = answeredColumn(before, now);
+      keepAnswered(answered ? [answered] : !before.awaiting ? tableDecided(before, now) : []);
     }
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -1013,10 +1029,10 @@
     };
     addEventListener('resize', onResize);
     // A scenario holding the terrain's reveal (`?terrain-reveal=hold`) steps it on with this event.
-    const onRevealNext = () => {
-      if (!reveal && revealQueue.length === 0 && decidedTable) decidedTable = null;
-      else nextReveal();
-    };
+    const onRevealNext = () => nextReveal();
+    // A scenario holding the box's answered columns (`?roll-box=hold`) lets their four seconds pass with this event.
+    const onBoxNext = () => (answeredBoxes = answeredBoxes.map((a) => ({ ...a, expired: true })));
+    addEventListener('roll-box:next', onBoxNext);
     addEventListener('terrain-reveal:next', onRevealNext);
     // A scenario holding the cards dealt face down in Europe (`?card-flip=hold`) lets their two seconds pass with this event.
     const onFlipNext = () => { for (const d of dealt.filter((x) => x.landed)) turnUp(d.id); };
@@ -1056,6 +1072,7 @@
     return () => {
       removeEventListener('resize', onResize);
       removeEventListener('terrain-reveal:next', onRevealNext);
+      removeEventListener('roll-box:next', onBoxNext);
       removeEventListener('card-flip:next', onFlipNext);
       removeEventListener('sail-notice:next', onSailNext);
       detachTooltips();
@@ -1102,7 +1119,7 @@
   {#if awaiting && awaitingSeat}
     <!-- The table stands still until the dice are rolled: nothing else can be tapped, which is also what the reducer says. -->
     <!-- While the ways out of a hex are numbered on the board (prompt 96) the board is not dimmed, and the ask stands clear of them. -->
-    <div class="scrim" class:clear={Boolean(reveal) || Boolean(around) || Boolean(tableShown)} data-testid="dice-scrim" aria-hidden="true"></div>
+    <div class="scrim" class:clear={Boolean(reveal) || Boolean(around) || Boolean(rollBox)} data-testid="dice-scrim" aria-hidden="true"></div>
     <!-- The ask stays to be read while a direction is played out on the board (prompt 108); it stands clear of it. -->
     <EdgePanel seat={awaitingSeat} {viewport} inset={railDepth + target * 0.4} testid="dice-edge-{awaitingSeat.id}" raised clear={[trayRect, aroundRect, tableRect]}>
       <DicePrompt seat={awaitingSeat.id} prompt={awaiting.prompt} count={awaiting.count} rolled={awaiting.event.type === 'game/started' ? [] : awaiting.rolled} sofar={awaiting.sofar} asked={awaiting.event.type === 'game/started' ? [] : awaiting.asked} have={awaiting.have} status={manual ? 'active' : dicecamStatus} seen={dicecamSeen} stale={dicecamStale} configured={diceTray} {manual} parts={awaiting.parts} note={emptyNote} onroll={(values) => rolled(awaitingSeat!.id, values)} onauto={() => rolledAuto(awaitingSeat!.id)} oncorrect={(roll, anchor) => openDieMenu(awaitingSeat!, roll, anchor)} />
@@ -1111,7 +1128,7 @@
     <!-- The last die is in: what it decided stays at the seat's edge for a moment (prompts 54 and 55), the table still until it is read.
          A hex explored with moves left keeps its result until the next step or the End in the panel, the board open (prompt 65). -->
     {#if !lingering.explored}
-      <div class="scrim" class:clear={Boolean(reveal) || Boolean(tableShown)} data-testid="dice-result-scrim" aria-hidden="true"></div>
+      <div class="scrim" class:clear={Boolean(reveal) || Boolean(rollBox)} data-testid="dice-result-scrim" aria-hidden="true"></div>
     {/if}
     <EdgePanel seat={lingering.seat} {viewport} inset={railDepth + target * 0.4} testid="dice-result-edge-{lingering.seat.id}" raised clear={lingering.explored ? [trayRect, targetsRect, aroundRect, tableRect] : [trayRect, aroundRect, tableRect]}>
       <DiceResult seat={lingering.seat.id} prompt={lingering.prompt} lines={lingering.lines} explored={lingering.explored} left={movePromptFor(gameState)?.left ?? null} ondone={() => (lingering = null)} onend={() => { const seat = lingering!.seat; lingering = null; void endTurn(seat); }} oncorrect={(roll, anchor) => openDieMenu(lingering!.seat, roll, anchor)} />
@@ -1208,8 +1225,8 @@
     </EdgePanel>
   {/if}
 
-  {#if tableShown && tableSeat}
-    <TerrainTable table={tableShown} rotation={rotationFor(tableSeat.edge)} {viewport} seatAt={tableSeat.edge === 'bottom' ? positionAlongEdge(tableSeat) : tableSeat.edge === 'top' ? 1 - positionAlongEdge(tableSeat) : tableSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} />
+  {#if rollBox && rollBoxSeat}
+    <RollBox hex={rollBox.hex} seat={rollBox.seat} columns={rollBox.columns} rotation={rotationFor(rollBoxSeat.edge)} {viewport} seatAt={rollBoxSeat.edge === 'bottom' ? positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'top' ? 1 - positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} />
   {/if}
 
   {#if outfitting}

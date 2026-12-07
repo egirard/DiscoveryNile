@@ -714,6 +714,10 @@ please fix all of these.
 
 use the second part of the terrain table for cataracts (similar to jungle in mountain)
 
+`Outcome: done with prompt 113: the cataract's die opens a column of its own beside the hex, its six faces listed ("2 to 4 finds one in mountain": No cataract / Discovered a cataract!), the face thrown marked, like the jungle on the mountain. Scenario 053 (G-218).`
+
 ## 113. 2026-12-07
 
 when rolling for cataract or mountain height, use a box similar to the random terrain box to describe the calculation, and after the roll happens leave the numbers and the calculation there for up to 4 seconds.  Likewise for rolling for natives, number of natives, approach and hostile.  actually, let's try to move lost and native encounter details into that panel as well.
+
+`Outcome: the terrain table became a general box beside the hex (RollBox.svelte, dice/roll-box.ts): every ask of a step into a hex, and of a meeting with natives, opens a column there. One die lists its faces 1 to 6 with what each means (lost check, terrain table, mixture, cataract, do they attack); several dice say how they are reckoned (mountain's height, waterfall, any natives, warriors, are they hostile) and, thrown, show the dice and the reckoning. A column answered stays up to 4 seconds beside the next (the two last at most). Direction dice stay on the board, and the evening's hunt and sickness dice stay at the edge. The edge panel still reads the lines so far as before: the details are in the box as well, not moved out of the panel. Knob VITE_ROLL_BOX_MS (0 in the E2E build), ?roll-box=hold with the roll-box:next event. Scenario 053 rewritten (G-218).`
