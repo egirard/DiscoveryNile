@@ -53,6 +53,11 @@ export function sailNotice(name: string | null | undefined, port: PortId): strin
   return `${name?.trim() || 'The explorer'} sets sail for ${BOARD.ports[port].name}`;
 }
 
+/** "Ada sets sail for Europe": the expedition dismissed at its port, the explorer goes home (prompt 109). */
+export function homeNotice(name: string | null | undefined): string {
+  return `${name?.trim() || 'The explorer'} sets sail for Europe`;
+}
+
 /**
  * A timing as the table is set: the page's `?<key>=<ms>` (`hold` keeps the thing until a scenario moves it on), else
  * the build's value, else the default. Zero is none at all: the card is dealt face up, the sailing is not told.

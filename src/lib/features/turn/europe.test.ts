@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { reduce } from '$lib/game/reduce';
 import { created, event, resetSequence } from '$lib/game/test-fixtures';
 import { card, handValue } from '$features/cards/deck';
-import { FLIP_MS, dealtInEurope, destinations, sailNotice, timing } from './europe';
+import { FLIP_MS, dealtInEurope, destinations, homeNotice, sailNotice, timing } from './europe';
 import { PASSAGE_FARE } from './reducer';
 
 beforeEach(resetSequence);
@@ -78,6 +78,8 @@ describe('where a hand may sail', () => {
     expect(sailNotice('Ada', 'durban')).toBe('Ada sets sail for Durban');
     expect(sailNotice(undefined, 'capetown')).toBe('The explorer sets sail for Capetown');
     expect(sailNotice('  ', 'lourenco-marques')).toBe('The explorer sets sail for Lourenço Marques');
+    expect(homeNotice('Ada')).toBe('Ada sets sail for Europe');
+    expect(homeNotice(null)).toBe('The explorer sets sail for Europe');
   });
 });
 

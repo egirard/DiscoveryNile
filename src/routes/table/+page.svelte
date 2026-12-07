@@ -28,11 +28,12 @@
   import CardFlight from '$features/cards/CardFlight.svelte';
   import CardWaiting from '$features/cards/CardWaiting.svelte';
   import EuropeTurn from '$features/turn/EuropeTurn.svelte';
-  import { dealtInEurope, destinations, sailNotice, timing, FLIP_MS, SAIL_NOTICE_MS, type Destination } from '$features/turn/europe';
+  import { dealtInEurope, destinations, homeNotice, sailNotice, timing, FLIP_MS, SAIL_NOTICE_MS, type Destination } from '$features/turn/europe';
   import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, turnSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
   import TurnControls from '$features/turn/TurnControls.svelte';
   import MovePrompt from '$features/turn/MovePrompt.svelte';
+  import PortPrompt from '$features/turn/PortPrompt.svelte';
   import { movePromptFor } from '$features/turn/move-prompt';
   import { card as cardOf, handValue, type CardId } from '$features/cards/deck';
   import { BOARD, type PortId } from '$features/map/manifest';
@@ -201,14 +202,15 @@
   $effect(() => {
     const seat = sailingOff;
     if (!seat) return;
-    if (gameState.turn?.current !== seat || explorerAt(gameState, seat)?.location.kind !== 'voyage') {
+    const at = explorerAt(gameState, seat)?.location.kind;
+    if (gameState.turn?.current !== seat || (at !== 'voyage' && at !== 'homeward')) {
       sailingOff = null;
       return;
     }
     if (sailed) return;
     sailingOff = null;
-    const at = seats.find((s) => s.id === seat);
-    if (at) void endTurn(at);
+    const from = seats.find((s) => s.id === seat);
+    if (from) void endTurn(from);
   });
   async function bookPassage(port: PortId) {
     const seat = sailingSeat;
@@ -231,6 +233,13 @@
   }
   let splittingSeat = $state<string | null>(null);
   const splitting = $derived.by(() => {
+  /** The expedition is dismissed at its port and the explorer sails home (rules §12): told, and ending the turn, like the sailing out. */
+  async function sailHome(seat: Seat) {
+    await game?.append('expedition/returned', { seat: seat.id });
+    if (explorerAt(gameState, seat.id)?.location.kind !== 'homeward') return;
+    if (SAIL_NOTICE.ms > 0) sailed = { seat, text: homeNotice(seatState(seat).name), n: ++sailedCount };
+    if (AUTO_END_TURN) sailingOff = seat.id;
+  }
     if (!splittingSeat || gameState.turn?.current !== splittingSeat || gameState.turn.phase !== 'act') return null;
     const seat = seats.find((s) => s.id === splittingSeat);
     const explorer = seat && explorerAt(gameState, seat.id);
@@ -948,6 +957,18 @@
     const sail = destinations(explorer.hand, cash, PASSAGE_FARE);
     return { seat, explorer, cash, over: turn.phase === 'discard' ? explorer.hand.length - HAND_LIMIT : 0, sail: sail.free.length || sail.elsewhere.affordable ? sail : null };
   });
+  // In port with nowhere to step (prompt 109): the same place asks "In port:" with the ship home and the hourglass.
+  const portPrompt = $derived.by(() => {
+    const t = gameState.turn;
+    if (starting || movePrompt || !t || gameState.ended || gameState.awaiting || t.phase !== 'act') return null;
+    const seat = seats.find((s) => s.id === t.current);
+    const explorer = seat && explorerAt(gameState, seat.id);
+    if (!seat || !explorer || busySeats.has(seat.id) || unseenAt(seat.id).length > 0) return null;
+    if (reveal || revealQueue.length || publishingSeat === seat.id) return null;
+    const port = explorer.chart || partyOf(gameState, explorer) ? portOf(explorer) : null;
+    if (!port || moveTargets(gameState, explorer).length > 0) return null;
+    return { seat, name: BOARD.ports[port].name };
+  });
   const donationPanels = $derived(starting ? [] : seats.filter((seat) => unseenAt(seat.id).length > 0 && !busySeats.has(seat.id) && !(gameState.turn?.current === seat.id && explorerAt(gameState, seat.id)?.location.kind === 'europe')));
   async function takeCards(seat: string) {
     await game?.append('cards/seen', { seat });
@@ -1100,6 +1121,10 @@
         ondiscard={(id) => discard(e.seat, id)}
         onturn={turnUp}
         onwait={() => endTurn(e.seat)}
+  {:else if portPrompt}
+    <EdgePanel seat={portPrompt.seat} {viewport} inset={railDepth + target * 0.4} testid="port-prompt-edge-{portPrompt.seat.id}" clear={trayRect}>
+      <PortPrompt seat={portPrompt.seat.id} port={portPrompt.name} onsail={() => sailHome(portPrompt!.seat)} onremain={() => endTurn(portPrompt!.seat)} />
+    </EdgePanel>
         onsail={() => toggleSailing(e.seat.id)}
         onstay={() => toggleSailing(e.seat.id)}
         ondestination={(d: Destination) => bookPassage(d.port)}
@@ -1312,7 +1337,7 @@
                 </button>
               {/if}
               {#if (explorer.chart || party) && gameState.turn.phase === 'act' && portOf(explorer)}
-                <button class="reorganise" data-testid="sail-home-{seat.id}" aria-label="Dismiss the expedition and sail home to Europe" onclick={() => game?.append('expedition/returned', { seat: seat.id })}>
+                <button class="reorganise" data-testid="sail-home-{seat.id}" aria-label="Dismiss the expedition and sail home to Europe" onclick={() => sailHome(seat)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18l-2 4H5z" /><path d="M12 3v14" /><path d="M12 3c-4 2-6 5-6 9h6" /><path d="M12 6c3 1 5 3 5 6h-5" /></svg>
                 </button>
               {/if}
