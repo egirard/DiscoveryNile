@@ -7,7 +7,7 @@
   import type { GameEvent } from '$lib/game/events';
   import { initialState } from '$lib/game/state';
   import SeatRail from '$features/seats/SeatRail.svelte';
-  import { rotationFor, seatsFor, type Seat } from '$lib/tabletop/seats';
+  import { positionAlongEdge, rotationFor, seatsFor, type Seat } from '$lib/tabletop/seats';
   import { mmPerPx, pxFor, readDiagonalInches, screenGeometry, writeDiagonalInches } from '$lib/tabletop/screen';
   import OptionsPanel, { type DiceMode } from '$lib/tabletop/OptionsPanel.svelte';
   import { attachTooltips } from '$lib/ui/tooltips';
@@ -42,6 +42,8 @@
   import ExpeditionChart from '$features/expedition/ExpeditionChart.svelte';
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
+  import TerrainTable from '$features/map/TerrainTable.svelte';
+  import { tableDecided, terrainTable, type TerrainTable as TerrainTableState } from '$features/map/terrain-table';
   import DisasterCard from '$features/disasters/DisasterCard.svelte';
   import { situationOf } from '$features/disasters/draw';
   import { applies as disasterApplies } from '$features/disasters/resolve';
@@ -231,8 +233,6 @@
     if (SAIL_NOTICE.ms > 0) sailed = { seat: at, text: sailNotice(seatState(at).name, port), n: ++sailedCount };
     if (AUTO_END_TURN) sailingOff = seat;
   }
-  let splittingSeat = $state<string | null>(null);
-  const splitting = $derived.by(() => {
   /** The expedition is dismissed at its port and the explorer sails home (rules §12): told, and ending the turn, like the sailing out. */
   async function sailHome(seat: Seat) {
     await game?.append('expedition/returned', { seat: seat.id });
@@ -240,6 +240,8 @@
     if (SAIL_NOTICE.ms > 0) sailed = { seat, text: homeNotice(seatState(seat).name), n: ++sailedCount };
     if (AUTO_END_TURN) sailingOff = seat.id;
   }
+  let splittingSeat = $state<string | null>(null);
+  const splitting = $derived.by(() => {
     if (!splittingSeat || gameState.turn?.current !== splittingSeat || gameState.turn.phase !== 'act') return null;
     const seat = seats.find((s) => s.id === splittingSeat);
     const explorer = seat && explorerAt(gameState, seat.id);
@@ -286,6 +288,9 @@
   // The turn's disaster card, read in full before it applies (prompt 34): at the seat's edge over a scrim, like a roll.
   const facingDisaster = $derived.by(() => {
     if (gameState.turn?.phase !== 'disaster' || !gameState.turn.disaster) return null;
+    // Read and applied, the card asks for its dice (the shots at a charging rhino, card 23): until they are in the
+    // game still stands at the card, but the card has been read and makes way for the dice asked for (prompt 110).
+    if (gameState.awaiting) return null;
     const seat = seats.find((s) => s.id === gameState.turn!.current);
     const explorer = seat && explorerAt(gameState, seat.id);
     if (!seat || !explorer) return null;
@@ -297,9 +302,6 @@
     const seat = seats.find((s) => s.id === gameState.turn!.current);
     const explorer = seat && explorerAt(gameState, seat.id);
     if (!seat || !explorer || explorer.location.kind !== 'hex') return null;
-    // Read and applied, the card asks for its dice (the shots at a charging rhino, card 23): until they are in the
-    // game still stands at the card, but the card has been read and makes way for the dice asked for (prompt 110).
-    if (gameState.awaiting) return null;
     const id = gameState.map[explorer.location.hex]?.tribe;
     const tribe = id != null ? gameState.tribes[id] : undefined;
     return tribe ? { seat, explorer, tribe } : null;
@@ -476,13 +478,33 @@
     void around?.hex;
     void viewport.w;
     void viewport.h;
+    // While a direction is played out the numbers go before the glow does: the panel keeps clear of where they were
+    // until the playing out is over, now that it stays to be read meanwhile (prompt 108).
+    const playing = Boolean(reveal);
     void tick().then(() => {
       const boxes = [...document.querySelectorAll('[data-testid^="around-"]')].map((n) => n.getBoundingClientRect());
-      if (boxes.length === 0) return void (aroundRect = null);
+      if (boxes.length === 0) return void (playing ? null : (aroundRect = null));
       const x = Math.min(...boxes.map((b) => b.left));
       const y = Math.min(...boxes.map((b) => b.top));
       aroundRect = { x, y, w: Math.max(...boxes.map((b) => b.right)) - x, h: Math.max(...boxes.map((b) => b.bottom)) - y };
     });
+  });
+  // The random terrain table beside the hex explored (prompt 108): while its die is asked for (and the second die of
+  // a mixture), once the directions before it have been played out; and when the last die has decided the hex, for a
+  // moment more with what was thrown marked. A scenario holding the reveal moves it on with `terrain-reveal:next`.
+  let decidedTable = $state<TerrainTableState | null>(null);
+  const liveTable = $derived(terrainTable(gameState));
+  const tableShown = $derived(reveal || revealQueue.length ? null : liveTable?.live ? liveTable : decidedTable);
+  const tableSeat = $derived(tableShown ? (seats.find((s) => s.id === tableShown.seat) ?? null) : null);
+  let tableRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
+  $effect(() => {
+    if (liveTable?.live && decidedTable) decidedTable = null;
+  });
+  $effect(() => {
+    if (!decidedTable || reveal || revealQueue.length || TERRAIN_REVEAL_MS === null) return;
+    const shown = decidedTable;
+    const t = setTimeout(() => { if (decidedTable === shown) decidedTable = null; }, TERRAIN_REVEAL_MS * 3);
+    return () => clearTimeout(t);
   });
   /** The direction just rolled found nothing and another die is asked: said in the dice panel once the red glow has faded. */
   const emptyNote = $derived.by(() => {
@@ -636,6 +658,12 @@
       flyCards(cardsDrawn(before, now).filter((d) => !(row && d.kind === 'donation' && d.seat === row.seat)));
       if (row) dealCards(row.seat, row.ids);
       playReveal(revealSteps(before, now));
+      // The last die of the terrain table decided the hex: the table stays a moment with its rows marked.
+      if (TERRAIN_REVEAL_MS !== 0 && !terrainTable(now)?.live) {
+        const held = terrainTable(before)?.live ? terrainTable(now) : null;
+        const decided = held ?? tableDecided(before, now);
+        if (decided) decidedTable = decided;
+      }
     }
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -929,6 +957,18 @@
     if (reveal || revealQueue.length || endingItself || sailingSeat === seat.id || publishingSeat === seat.id) return null;
     return { seat, left: p.left, natives: p.natives === true };
   });
+  // In port with nowhere to step (prompt 109): the same place asks "In port:" with the ship home and the hourglass.
+  const portPrompt = $derived.by(() => {
+    const t = gameState.turn;
+    if (starting || movePrompt || !t || gameState.ended || gameState.awaiting || t.phase !== 'act') return null;
+    const seat = seats.find((s) => s.id === t.current);
+    const explorer = seat && explorerAt(gameState, seat.id);
+    if (!seat || !explorer || busySeats.has(seat.id) || unseenAt(seat.id).length > 0) return null;
+    if (reveal || revealQueue.length || publishingSeat === seat.id) return null;
+    const port = explorer.chart || partyOf(gameState, explorer) ? portOf(explorer) : null;
+    if (!port || moveTargets(gameState, explorer).length > 0) return null;
+    return { seat, name: BOARD.ports[port].name };
+  });
   // The hexes open to a step, as they lie on the page: the prompt to move, and an explored hex's result, stand clear of them.
   let targetsRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
   $effect(() => {
@@ -957,18 +997,6 @@
     const sail = destinations(explorer.hand, cash, PASSAGE_FARE);
     return { seat, explorer, cash, over: turn.phase === 'discard' ? explorer.hand.length - HAND_LIMIT : 0, sail: sail.free.length || sail.elsewhere.affordable ? sail : null };
   });
-  // In port with nowhere to step (prompt 109): the same place asks "In port:" with the ship home and the hourglass.
-  const portPrompt = $derived.by(() => {
-    const t = gameState.turn;
-    if (starting || movePrompt || !t || gameState.ended || gameState.awaiting || t.phase !== 'act') return null;
-    const seat = seats.find((s) => s.id === t.current);
-    const explorer = seat && explorerAt(gameState, seat.id);
-    if (!seat || !explorer || busySeats.has(seat.id) || unseenAt(seat.id).length > 0) return null;
-    if (reveal || revealQueue.length || publishingSeat === seat.id) return null;
-    const port = explorer.chart || partyOf(gameState, explorer) ? portOf(explorer) : null;
-    if (!port || moveTargets(gameState, explorer).length > 0) return null;
-    return { seat, name: BOARD.ports[port].name };
-  });
   const donationPanels = $derived(starting ? [] : seats.filter((seat) => unseenAt(seat.id).length > 0 && !busySeats.has(seat.id) && !(gameState.turn?.current === seat.id && explorerAt(gameState, seat.id)?.location.kind === 'europe')));
   async function takeCards(seat: string) {
     await game?.append('cards/seen', { seat });
@@ -985,7 +1013,10 @@
     };
     addEventListener('resize', onResize);
     // A scenario holding the terrain's reveal (`?terrain-reveal=hold`) steps it on with this event.
-    const onRevealNext = () => nextReveal();
+    const onRevealNext = () => {
+      if (!reveal && revealQueue.length === 0 && decidedTable) decidedTable = null;
+      else nextReveal();
+    };
     addEventListener('terrain-reveal:next', onRevealNext);
     // A scenario holding the cards dealt face down in Europe (`?card-flip=hold`) lets their two seconds pass with this event.
     const onFlipNext = () => { for (const d of dealt.filter((x) => x.landed)) turnUp(d.id); };
@@ -1071,23 +1102,28 @@
   {#if awaiting && awaitingSeat}
     <!-- The table stands still until the dice are rolled: nothing else can be tapped, which is also what the reducer says. -->
     <!-- While the ways out of a hex are numbered on the board (prompt 96) the board is not dimmed, and the ask stands clear of them. -->
-    <div class="scrim" class:clear={Boolean(reveal) || Boolean(around)} data-testid="dice-scrim" aria-hidden="true"></div>
-    <EdgePanel seat={awaitingSeat} {viewport} inset={railDepth + target * 0.4} testid="dice-edge-{awaitingSeat.id}" raised clear={[trayRect, aroundRect]} faded={Boolean(reveal)}>
+    <div class="scrim" class:clear={Boolean(reveal) || Boolean(around) || Boolean(tableShown)} data-testid="dice-scrim" aria-hidden="true"></div>
+    <!-- The ask stays to be read while a direction is played out on the board (prompt 108); it stands clear of it. -->
+    <EdgePanel seat={awaitingSeat} {viewport} inset={railDepth + target * 0.4} testid="dice-edge-{awaitingSeat.id}" raised clear={[trayRect, aroundRect, tableRect]}>
       <DicePrompt seat={awaitingSeat.id} prompt={awaiting.prompt} count={awaiting.count} rolled={awaiting.event.type === 'game/started' ? [] : awaiting.rolled} sofar={awaiting.sofar} asked={awaiting.event.type === 'game/started' ? [] : awaiting.asked} have={awaiting.have} status={manual ? 'active' : dicecamStatus} seen={dicecamSeen} stale={dicecamStale} configured={diceTray} {manual} parts={awaiting.parts} note={emptyNote} onroll={(values) => rolled(awaitingSeat!.id, values)} onauto={() => rolledAuto(awaitingSeat!.id)} oncorrect={(roll, anchor) => openDieMenu(awaitingSeat!, roll, anchor)} />
     </EdgePanel>
   {:else if lingering}
     <!-- The last die is in: what it decided stays at the seat's edge for a moment (prompts 54 and 55), the table still until it is read.
          A hex explored with moves left keeps its result until the next step or the End in the panel, the board open (prompt 65). -->
     {#if !lingering.explored}
-      <div class="scrim" class:clear={Boolean(reveal)} data-testid="dice-result-scrim" aria-hidden="true"></div>
+      <div class="scrim" class:clear={Boolean(reveal) || Boolean(tableShown)} data-testid="dice-result-scrim" aria-hidden="true"></div>
     {/if}
-    <EdgePanel seat={lingering.seat} {viewport} inset={railDepth + target * 0.4} testid="dice-result-edge-{lingering.seat.id}" raised clear={lingering.explored ? [trayRect, targetsRect] : trayRect} faded={Boolean(reveal)}>
+    <EdgePanel seat={lingering.seat} {viewport} inset={railDepth + target * 0.4} testid="dice-result-edge-{lingering.seat.id}" raised clear={lingering.explored ? [trayRect, targetsRect, aroundRect, tableRect] : [trayRect, aroundRect, tableRect]}>
       <DiceResult seat={lingering.seat.id} prompt={lingering.prompt} lines={lingering.lines} explored={lingering.explored} left={movePromptFor(gameState)?.left ?? null} ondone={() => (lingering = null)} onend={() => { const seat = lingering!.seat; lingering = null; void endTurn(seat); }} oncorrect={(roll, anchor) => openDieMenu(lingering!.seat, roll, anchor)} />
     </EdgePanel>
   {:else if movePrompt}
     <!-- Nothing asked, nothing just decided: the turn's record prompts for the next step or the end of the turn (prompt 74). -->
     <EdgePanel seat={movePrompt.seat} {viewport} inset={railDepth + target * 0.4} testid="move-prompt-edge-{movePrompt.seat.id}" clear={[trayRect, targetsRect]}>
       <MovePrompt seat={movePrompt.seat.id} left={movePrompt.left} natives={movePrompt.natives} onend={() => endTurn(movePrompt!.seat)} />
+    </EdgePanel>
+  {:else if portPrompt}
+    <EdgePanel seat={portPrompt.seat} {viewport} inset={railDepth + target * 0.4} testid="port-prompt-edge-{portPrompt.seat.id}" clear={trayRect}>
+      <PortPrompt seat={portPrompt.seat.id} port={portPrompt.name} onsail={() => sailHome(portPrompt!.seat)} onremain={() => endTurn(portPrompt!.seat)} />
     </EdgePanel>
   {/if}
   {#if starting}
@@ -1121,10 +1157,6 @@
         ondiscard={(id) => discard(e.seat, id)}
         onturn={turnUp}
         onwait={() => endTurn(e.seat)}
-  {:else if portPrompt}
-    <EdgePanel seat={portPrompt.seat} {viewport} inset={railDepth + target * 0.4} testid="port-prompt-edge-{portPrompt.seat.id}" clear={trayRect}>
-      <PortPrompt seat={portPrompt.seat.id} port={portPrompt.name} onsail={() => sailHome(portPrompt!.seat)} onremain={() => endTurn(portPrompt!.seat)} />
-    </EdgePanel>
         onsail={() => toggleSailing(e.seat.id)}
         onstay={() => toggleSailing(e.seat.id)}
         ondestination={(d: Destination) => bookPassage(d.port)}
@@ -1174,6 +1206,10 @@
         <button type="button" class="carry-on" data-testid="die-notice-ok-{dieNotice.seat.id}" onclick={() => (dieNotice = null)}>Carry on</button>
       </div>
     </EdgePanel>
+  {/if}
+
+  {#if tableShown && tableSeat}
+    <TerrainTable table={tableShown} rotation={rotationFor(tableSeat.edge)} {viewport} seatAt={tableSeat.edge === 'bottom' ? positionAlongEdge(tableSeat) : tableSeat.edge === 'top' ? 1 - positionAlongEdge(tableSeat) : tableSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} />
   {/if}
 
   {#if outfitting}

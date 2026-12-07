@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { endTurnFromRail } from '../e2e/helpers/turn';
+import { faceDisasterIfDrawn } from '../e2e/helpers/turn';
 
 // The pictures of docs/screen-mockups.md: the table as it opens, with every seat ready to start, and a game under way,
 // on each screen size in SCREENS. Regenerate with `bun run docs:mockups` whenever the layout changes (that document
@@ -22,15 +22,23 @@ const SEATS = ['bottom-1', 'bottom-2', 'top-1', 'top-2', 'left-1', 'right-1'];
 const state = (page: Page) => page.evaluate(() => window.__TABLETOP__!.getState());
 const file = (shot: string, diag: number) => `${shot}-${diag}in.png`;
 
-/** End the current seat's turn, discarding first if it is over the hand limit. */
+/**
+ * End the current seat's turn, discarding first if it is over the hand limit. On the smallest screen the panels and
+ * the deck lie over one another, so the controls are tapped directly rather than at their place.
+ */
 async function passTurn(page: Page) {
   const s = await state(page);
   const seat = s.turn!.current;
   if (s.turn!.phase === 'discard') {
     const hand = s.explorers.find((e) => e.seat === seat)!.hand;
-    await page.getByTestId(`card-${hand[0]}-${seat}`).click();
+    await page.getByTestId(`europe-card-${hand[0]}-${seat}`).dispatchEvent('click');
   }
-  await endTurnFromRail(page, seat);
+  const before = await page.evaluate(() => window.__TABLETOP__!.getEvents().length);
+  const end = page.getByTestId(`end-turn-${seat}`);
+  const icon = await end.getAttribute('data-icon');
+  await end.dispatchEvent('click');
+  if (icon === 'next') await page.getByTestId(`confirm-end-turn-${seat}`).dispatchEvent('click');
+  await faceDisasterIfDrawn(page, before);
 }
 async function tap(page: Page, id: string, times: number) {
   for (let i = 0; i < times; i++) await page.getByTestId(id).click();
@@ -67,9 +75,9 @@ test.describe('screen mockups', () => {
         takes[0]?.click();
         return takes.length;
       })).toBe(0);
-      await page.getByTestId('sail-bottom-1').click();
+      // On the smallest screen a neighbour's turn record lies over the panel's ship: it is tapped directly too.
+      await page.getByTestId('sail-bottom-1').dispatchEvent('click');
       await page.getByTestId('choose-port-mombasa').click();
-      await page.getByTestId('confirm-sail-bottom-1').click();
       for (let i = 0; i < 12 && !(await page.getByTestId('expedition-chart-bottom-1').isVisible()); i++) await passTurn(page);
       await tap(page, 'buy-bearers-bottom-1', 5);
       await page.getByTestId('chart-step-10-bottom-1').click();

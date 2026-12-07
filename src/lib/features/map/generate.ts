@@ -105,6 +105,36 @@ export interface TerrainResult {
 
 const RANDOM_TABLE: Record<number, 'desert' | 'mountain' | 'swamp' | 'jungle' | 'veldt' | 'lake'> = { 1: 'desert', 2: 'mountain', 3: 'swamp', 4: 'jungle', 5: 'veldt', 6: 'lake' };
 
+/** One face of a terrain table (prompt 108): what the die gives the hex, why it is not what the table prints, and whether another die follows. */
+export interface TableRow {
+  face: number;
+  terrain: Terrain;
+  note?: string;
+  again?: true;
+}
+const besideJungle = (id: HexId, lookup: TerrainLookup, part: 'jungle' | 'desert'): boolean => DIRECTIONS.some((d) => { const n = neighbour(id, d); return isLand(n) && hasPart(lookup(n) ?? null, part); });
+
+/** The random terrain table as it stands for a hex (rules §7.3): no desert beside jungle, no jungle beside desert; jungle, and swamp or mountain away from desert, roll again for a mixture. */
+export function randomRows(id: HexId, lookup: TerrainLookup): TableRow[] {
+  const anyJungle = besideJungle(id, lookup, 'jungle');
+  const anyDesert = besideJungle(id, lookup, 'desert');
+  return [1, 2, 3, 4, 5, 6].map((face) => {
+    const printed = RANDOM_TABLE[face];
+    if (printed === 'desert' && anyJungle) return { face, terrain: 'veldt', note: 'no desert next to jungle' };
+    if (printed === 'jungle' && anyDesert) return { face, terrain: 'veldt', note: 'no jungle next to desert' };
+    return { face, terrain: printed, ...(mixedRows(printed, anyDesert) ? { again: true as const } : {}) };
+  });
+}
+
+/** The second die's table: what jungle hides (2 mountain, 3 swamp), or whether jungle grows in the swamp or on the mountain (4); null when no second die is rolled. */
+export function mixedRows(basic: Terrain, anyDesert: boolean): TableRow[] | null {
+  if (basic === 'jungle') return [1, 2, 3, 4, 5, 6].map((face) => ({ face, terrain: face === 2 ? 'jungle-mountain' : face === 3 ? 'jungle-swamp' : 'jungle' }));
+  if ((basic === 'swamp' || basic === 'mountain') && !anyDesert) return [1, 2, 3, 4, 5, 6].map((face) => ({ face, terrain: face === 4 ? (basic === 'swamp' ? 'jungle-swamp' : 'jungle-mountain') : basic }));
+  return null;
+}
+/** Whether desert lies beside a hex: the swamp and the mountain roll for jungle only away from it. */
+export const desertBeside = (id: HexId, lookup: TerrainLookup): boolean => besideJungle(id, lookup, 'desert');
+
 /**
  * Basic terrain for a blank hex (rules §7.3): copy a mapped neighbour in a rolled direction
  * (two tries), else the random table with its desert/jungle notes and the composite roll.

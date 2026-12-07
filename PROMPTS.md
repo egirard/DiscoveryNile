@@ -690,10 +690,30 @@ I'll add a number of directives, but please don't start on this until I ask you 
 
 when the direction to copy terrain pops up, don't remove the player prompt while it resolves; when the random terrain is to be rolled, add a results table near the target hex listing the numbers 1-6 and the result. when the die is rolled, highlight the selected item and add new indicators if another terrain roll is needed (mountain jungle, for example)
 
-`Outcome: held, not started: a directive given under prompt 107, waiting for the word to begin.`
+`Outcome: held until prompt 111, then done. The dice panel is no longer faded while a direction is played out on the board; it stays to be read, clear of the hexes shown. When the terrain is rolled on the table, the table stands beside the hex explored (TerrainTable.svelte, map/terrain-table.ts): faces 1 to 6 and what each gives this hex ("Veldt (no desert next to jungle)"), "+ D6" on the faces that roll again; the die in, its row is marked and a second table opens for the mixture ("Jungle too?": 4 Jungle with mountain); the last die in, the tables stay a moment with the rows marked. Scenario 053; 045 updated (G-217).`
 
 ## 109. 2026-12-07
 
 I found jungle swamp next to zanzibar so was turned back.  we should prompt for "in port: sail to europe or remain" using icons
 
-`Outcome: held, not started: a directive given under prompt 107, waiting for the word to begin.`
+`Outcome: held until prompt 111, then done. An outfitted expedition standing in port with no hex to step into is asked at its edge "In port:" with two icons, the ship (dismiss the expedition and sail to Europe) and the hourglass (remain: end the turn) (PortPrompt.svelte). Sailing home, from there or from the rail, is told as "… sets sail for Europe" and ends the turn like the sailing out. Scenario 052 (G-216).`
+
+## 110. 2026-12-07
+
+resolving an animal attack card (23) left the card obscuring the interface behind it.
+
+`Outcome: held until prompt 111, then fixed. With physical dice the game stands at the card until the dice it asks for are in (the shots at the rhino), and the card stayed up over the dice asked for. Applied, the card now makes way for the ask. Scenario 051 (G-215).`
+
+## 111. 2026-12-07
+
+please fix all of these.
+
+`Outcome: prompts 108, 109 and 110 done, a commit each: the disaster card makes way for its dice (scenario 051), the prompt in port (052), the ask kept during the direction and the terrain table beside the hex (053).`
+
+## 112. 2026-12-07
+
+use the second part of the terrain table for cataracts (similar to jungle in mountain)
+
+## 113. 2026-12-07
+
+when rolling for cataract or mountain height, use a box similar to the random terrain box to describe the calculation, and after the roll happens leave the numbers and the calculation there for up to 4 seconds.  Likewise for rolling for natives, number of natives, approach and hostile.  actually, let's try to move lost and native encounter details into that panel as well.

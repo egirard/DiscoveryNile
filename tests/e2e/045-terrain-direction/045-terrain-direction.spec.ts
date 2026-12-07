@@ -64,7 +64,7 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'The terrain\'s direction on the board',
-      'A blank hex takes its terrain from the neighbour in a direction rolled (rules §7.3). After the die the board plays it out (prompt 68): the digit rolled glows on the compass in the sea off Capetown, then the neighbour that way glows, then its terrain is copied into the hex explored. A neighbour with nothing mapped glows red and fades, and as it fades the dice panel says "Hex in direction 2 is empty; roll again". Each phase stands for 700 ms at the table; this scenario holds each and steps it on. The table is held but not dimmed while the board shows it, and the dice panel and the dicecam\'s picture stand down, faint, so nothing lies over the hexes.'
+      'A blank hex takes its terrain from the neighbour in a direction rolled (rules §7.3). After the die the board plays it out (prompt 68): the digit rolled glows on the compass in the sea off Capetown, then the neighbour that way glows, then its terrain is copied into the hex explored. A neighbour with nothing mapped glows red and fades, and as it fades the dice panel says "Hex in direction 2 is empty; roll again". Each phase stands for 700 ms at the table; this scenario holds each and steps it on. The table is held but not dimmed while the board shows it; the dicecam\'s picture stands down, faint, and the dice panel stays to be read (prompt 108), clear of the hexes being shown.'
     );
 
     // The setting of scenario 043 (seed 60, canoes up the Niger from Brass, physical dice): the blank hex c3r6 up the Benue
@@ -148,8 +148,8 @@ test.describe('045 - The terrain\'s direction on the board', () => {
           await expect(page.getByTestId('dice-note-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Roll a D6 again');
           await expect(page.getByTestId('dice-scrim')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-          // The dice panel and the dicecam's picture stand down so the board can be watched.
-          await expect(page.getByTestId('dice-edge-bottom-1')).toHaveAttribute('data-faded', 'true');
+          // The dicecam's picture stands down so the board can be watched; the dice panel stays to be read (prompt 108).
+          await expect(page.getByTestId('dice-edge-bottom-1')).toHaveAttribute('data-faded', 'false');
           await expect(page.getByTestId('dicecam-place')).toHaveAttribute('data-faded', 'true');
         } }
       ]
