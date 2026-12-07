@@ -125,11 +125,21 @@ export interface HuntResult {
 export function hunt(rng: RngState, camp: Camp, askaris: number, zoologist: boolean, meal?: (game: number) => string): { rng: RngState; result: HuntResult } {
   const modifiers = huntingModifiers(camp);
   const bonus = modifiers.reduce((a, m) => a + m.value, 0);
-  const r = d6(rng, 'hunting', { what: 'Hunt: Roll a D6', hint: `1 nothing, 2 or 3 one ration a hunter, 4 or 5 two, 6 three (${[count(askaris + 1, 'hunter'), ...modifiers.filter((m) => m.value).map(modifierFor)].join(', ')})`, label: 'Hunt', result: ([v]) => { const game = rationsPerHunter(v + bonus) * askaris + rationsPerHunter(v + bonus + (zoologist ? 1 : 0)); return `${bonus ? `${v} ${bonus > 0 ? '+' : '−'} ${Math.abs(bonus)} = ${num(v + bonus)} ` : ''}=> ${game ? `${count(game, 'ration')} bagged` : 'Nothing bagged'}${meal ? `, ${meal(game)}` : ''}`; } });
+  const r = d6(rng, 'hunting', { what: 'Hunt: Roll a D6', hint: `1 nothing, 2 or 3 one ration a hunter, 4 or 5 two, 6 three (${[count(askaris + 1, 'hunter'), ...modifiers.filter((m) => m.value).map(modifierFor)].join(', ')})`, label: 'Hunt', result: ([v]) => { const game = rationsPerHunter(v + bonus) * askaris + rationsPerHunter(v + bonus + (zoologist ? 1 : 0)); return `${bonus ? `${v} ${bonus > 0 ? '+' : '−'} ${Math.abs(bonus)} = ${num(v + bonus)} ` : ''}=> ${meal ? meal(game) : bagLine(game)}`; } });
   const total = r.value + modifiers.reduce((a, m) => a + m.value, 0);
   const perHunter = rationsPerHunter(total), explorerShare = rationsPerHunter(total + (zoologist ? 1 : 0));
   const game = perHunter * askaris + explorerShare;
   return { rng: r.state, result: { rolls: [{ label: 'hunting', value: r.value }], modifiers, total, needed: '2 / 4 / 6 for one, two, three per hunter', perHunter, explorerShare, game } };
+}
+
+/** The bag in the hunt's answered line (prompt 104): "12 food from the hunt", "Nothing from the hunt". */
+export function bagLine(game: number): string {
+  return `${game ? `${game} food` : 'Nothing'} from the hunt`;
+}
+
+/** The hunt's answered line with its meal (prompt 104): "12 food from the hunt, 3 from stores, 101 left". */
+export function mealLine(game: number, meal: MealResult): string {
+  return `${bagLine(game)}, ${meal.fromStore} from stores, ${meal.chart.food} left`;
 }
 
 const RATE = ['nothing', 'one', 'two', 'three'];

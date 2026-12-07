@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_PURCHASES, type Chart } from '$features/expedition/prices';
 import { NO_SICKNESS } from '$lib/game/state';
 import { DiceNeeded, rngScripted, withPhysical } from '$lib/game/random';
-import { drink, dryDesert, feed, hunt, huntingModifiers, rationsPerHunter, sickCarried, sicknessRound, starve, waterPerTurn, waterToCarry, type Camp } from './rations';
+import { drink, dryDesert, feed, mealLine, hunt, huntingModifiers, rationsPerHunter, sickCarried, sicknessRound, starve, waterPerTurn, waterToCarry, type Camp } from './rations';
 
 const chart = (p: Partial<Chart>): Chart => ({ ...NO_PURCHASES, water: 0, guideHomes: {}, ...p });
 const veldt: Camp = { terrain: 'veldt', river: false, oasis: false };
@@ -35,6 +35,11 @@ describe('the meal', () => {
     expect(m.chart.food).toBe(91);
     expect(m.summary).toBe('12 rations bagged, 21 men ate (9 from the stores, 91 left)');
     expect(feed(FOOT, NO_SICKNESS, veldt, 40).chart.food).toBe(100);
+  });
+  it('is told in the hunt\'s answered line: the food from the hunt, from the stores, and what is left (prompt 104)', () => {
+    expect(mealLine(12, feed(FOOT, NO_SICKNESS, veldt, 12))).toBe('12 food from the hunt, 9 from stores, 91 left');
+    expect(mealLine(0, feed(FOOT, NO_SICKNESS, veldt, 0))).toBe('Nothing from the hunt, 21 from stores, 79 left');
+    expect(mealLine(40, feed(FOOT, NO_SICKNESS, veldt, 40))).toBe('40 food from the hunt, 0 from stores, 100 left');
   });
   it('horses eat four rations each in the desert', () => {
     const mounted = chart({ horses: 3, askaris: 2, bearers: 1, food: 30 });

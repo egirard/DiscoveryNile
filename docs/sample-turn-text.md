@@ -412,9 +412,9 @@ Only when an insulted chief's warriors hide.
 
 When the player taps [END TURN], the turn runs out of movement, or a step is lost.
 
-- Ask: "Hunt: Roll a D6; 1 nothing, 2 or 3 one ration a hunter, 4 or 5 two, 6 three (6 hunters)"
-- Result 1: Hunt [3] => 6 rations bagged, 12 eaten: 34 left
-- Result 2: Hunt [1] => Nothing bagged, 12 eaten: 28 left
+- Ask: "Hunt: Roll a D6; 1 nothing, 2 or 3 one ration a hunter, 4 or 5 two, 6 three (12 hunters)"
+- Result 1: Hunt [3] => 12 food from the hunt, 3 from stores, 101 left
+- Result 2: Hunt [1] => Nothing from the hunt, 15 from stores, 86 left
 
 **4.2 The next seat**
 
@@ -427,8 +427,8 @@ No dice. The next seat's rail takes its own line:
 
 The summary tells the bag and the meal, then what else the evening brought:
 
-- End of turn => 6 rations bagged, 12 eaten: 34 left
-- End of turn => Nothing bagged, 12 eaten: 0 left; 2 men go hungry; 1 bearer deserts
+- End of turn => 12 food from the hunt, 3 from stores, 101 left
+- End of turn => Nothing from the hunt, 10 from stores, 0 left; 2 men go hungry; 1 bearer deserts
 
 ## 5. Steps still to be written out
 

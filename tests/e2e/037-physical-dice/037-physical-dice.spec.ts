@@ -416,7 +416,7 @@ test.describe('037 - Physical dice', () => {
     await dicecamReads(page, 'throw-5', [5]);
     await expect(page.getByTestId('turn-marker-top-1')).toHaveAttribute('data-current', 'true');
     // The hunt's result stays in view (prompt 54) until tapped away; the second hunt below shows it as a step.
-    await expect(page.getByTestId('result-ask-hunting-0-bottom-1-result')).toContainText('=> 12 rations bagged, ');
+    await expect(page.getByTestId('result-ask-hunting-0-bottom-1-result')).toContainText('=> 12 food from the hunt, ');
     await page.getByTestId('dice-result-ok-bottom-1').click();
     await expect(page.getByTestId('dice-result-bottom-1')).toHaveCount(0);
     await endTurn(page, 'top-1');
@@ -467,7 +467,7 @@ test.describe('037 - Physical dice', () => {
     await steps.step('hunt-explained', {
       description: 'The hunt\'s die is in and the turn has passed, but the ask stays at bottom-1\'s edge for a moment with what the dice decided (prompt 54): the lost check that led to the hunt and the meal, every number explained, the five giving two rations per hunter, so the five askaris and the explorer bag twelve and the stores make up the rest; the table waits for a tap or two seconds before going on',
       verifications: [
-        { spec: 'The result panel is titled The hunt and holds two lines, the lost check and the hunt; the hunt\'s line opens with the rate per hunter, then the rations bagged, the men fed and the stores drawn on; the dice prompt is gone and the turn is already top-1\'s', check: async () => {
+        { spec: 'The result panel is titled The hunt and holds two lines, the lost check and the hunt; the hunt\'s line tells the food from the hunt, the food from the stores and what is left; the dice prompt is gone and the turn is already top-1\'s', check: async () => {
           await expect(page.getByTestId('dice-result-bottom-1')).toBeVisible();
           await expect(page.getByTestId('dice-result-title-bottom-1')).toHaveText(/^End of turn => /);
           await expect(page.getByTestId('dice-result-bottom-1')).toHaveAttribute('data-lines', '2');
@@ -476,7 +476,7 @@ test.describe('037 - Physical dice', () => {
           await expect(page.getByTestId('dice-result-segment-hunt-bottom-1')).toHaveCount(0); // the panel's own title names the hunt
           await expect(page.getByTestId('dice-result-segment-step-bottom-1')).toHaveText(/^Lost on the way to c\d+r\d+ => The turn ends$/);
           await expect(page.getByTestId('dice-result-ok-bottom-1')).toHaveText('OK');
-          await expect(page.getByTestId('result-ask-hunting-0-bottom-1-result')).toHaveText(/^=> 12 rations bagged, \d+ eaten: \d+ left$/);
+          await expect(page.getByTestId('result-ask-hunting-0-bottom-1-result')).toHaveText(/^=> 12 food from the hunt, \d+ from stores, \d+ left$/);
           await expect(page.getByTestId('dice-prompt-bottom-1')).toHaveCount(0);
           expect((await state(page)).turn!.current).toBe('top-1');
         } }
@@ -495,7 +495,7 @@ test.describe('037 - Physical dice', () => {
           const played = s.history.filter((t) => t.seat === 'bottom-1').at(-1)!;
           expect(played.log.filter((r) => r.kind !== 'action').map((r) => [r.kind, r.rolls.map((x) => x.value)])).toEqual([['disaster', []], ['lost-check', [1]], ['hunting', [5]]]);
           await expect(page.getByTestId('roll-hunting-bottom-1')).toHaveAttribute('data-needed', '2 / 4 / 6 for one, two, three per hunter');
-          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toHaveText(/^End of turn => 12 rations bagged, \d+ eaten: \d+ left$/); // the rail tells the evening briefly (prompt 90)
+          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toHaveText(/^End of turn => 12 food from the hunt, \d+ from stores, \d+ left$/); // the rail tells the evening briefly (prompt 90)
           await expect(page.getByTestId('lost-badge-bottom-1')).toBeVisible();
           expect(s.diagnostics).toEqual([]);
         } }
@@ -542,7 +542,7 @@ test.describe('037 - Physical dice', () => {
           expect(meal.outcome).toContain('6 rations bagged');
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!.chart!.food).toBe(fed.explorers.find((e) => e.seat === 'bottom-1')!.chart!.food - 6);
           await expect(page.getByTestId('ask-hunting-0-bottom-1-dice').last().locator('.die')).toHaveAttribute('data-corrected', 'true');
-          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toContainText('6 rations bagged');
+          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toContainText('6 food from the hunt');
           expect(s.diagnostics).toEqual([]);
         } }
       ]
@@ -609,7 +609,7 @@ test.describe('037 - Physical dice', () => {
           const hunt = evs.filter((e) => e.type === 'dice/rolled').at(-1)!;
           expect(evs.filter((e) => e.type === 'dice/corrected').map((e) => e.payload)).toEqual([{ seat: 'bottom-1', eventId: hunt.id, index: 0, value: 2 }, expect.objectContaining({ value: 4 }), { seat: 'bottom-1', eventId: hunt.id, index: 0, value: 6 }]);
           expect(s.history.filter((t) => t.seat === 'bottom-1').at(-1)!.log.at(-1)).toMatchObject({ kind: 'hunting', rolls: [{ label: 'hunting', value: 6, from: { eventId: hunt.id, index: 0, corrected: true } }] });
-          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toContainText('18 rations bagged');
+          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toContainText('18 food from the hunt');
           await expect(page.getByTestId('ask-hunting-0-bottom-1-dice').last().locator('.die')).toHaveAttribute('data-value', '6');
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!.chart!.food).toBe(fed.explorers.find((e) => e.seat === 'bottom-1')!.chart!.food + 6);
           expect(s.diagnostics).toHaveLength(1);
@@ -641,7 +641,7 @@ test.describe('037 - Physical dice', () => {
           const evs = await events(page);
           const s = await state(page);
           expect(evs.filter((e) => e.type === 'dice/corrected').map((e) => (e.payload as { value: number }).value)).toEqual([2, 4, 6, 4]);
-          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toContainText('12 rations bagged');
+          await expect(page.locator('[data-testid^="latest-log-summary-"]')).toContainText('12 food from the hunt');
           await expect(page.getByTestId('ask-hunting-0-bottom-1-dice').last().locator('.die')).toHaveAttribute('data-corrected', 'true');
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!.chart!.food).toBe(fed.explorers.find((e) => e.seat === 'bottom-1')!.chart!.food);
           expect(s.diagnostics).toHaveLength(1);

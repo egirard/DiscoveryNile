@@ -21,7 +21,7 @@ import { explorerLoad, modeFor } from '$features/exploration/movement';
 import { logCamp, type CampAction } from '$features/expedition/camp';
 import { logTakenBack, logTrade, tradedHere, type Trade } from '$features/natives/trades';
 import { directionTo } from '$features/map/hex';
-import { drink, dryDesert, feed, hunt, huntRate, sicknessRound, starve, waterToCarry } from '$features/rations/rations';
+import { drink, dryDesert, feed, hunt, huntRate, mealLine, sicknessRound, starve, waterToCarry } from '$features/rations/rations';
 import { addScore, homecoming, publishable, scoreOf, valueOf } from '$features/scoring/score';
 import type { GameEnd } from '$lib/game/state';
 import { fmtPoints } from '$features/scoring/transits';
@@ -226,8 +226,8 @@ function eatAndHunt(state: GameState, explorer: ExplorerState): GameState {
   // A defensive stand (policy 1) forbids hunting (rules §8.1): the die is still rolled but no game is taken.
   const crew = members(state, explorer); // a joint expedition's explorers eat and drink from the one chart (rules §13)
   const defensive = state.turn!.policy === 1;
-  // The hunt's answered line tells the meal with the bag (prompt 89): "6 rations bagged, 12 eaten: 34 left".
-  const h = hunt(state.rng!, camp, askaris, crew.some((m) => m.specialties.includes('zoology')), (game) => { const m = feed(explorer.chart!, explorer.sick, camp, defensive ? 0 : game, crew.length); return `${m.men} eaten: ${m.chart.food} left`; });
+  // The hunt's answered line tells the meal with the bag (prompts 89 and 104): "12 food from the hunt, 3 from stores, 101 left".
+  const h = hunt(state.rng!, camp, askaris, crew.some((m) => m.specialties.includes('zoology')), (game) => mealLine(defensive ? 0 : game, feed(explorer.chart!, explorer.sick, camp, defensive ? 0 : game, crew.length)));
   if (defensive) h.result = { ...h.result, game: 0 };
   const meal = feed(explorer.chart!, explorer.sick, camp, h.result.game, crew.length);
   const water = drink(meal.chart, camp, crew.length);
@@ -254,7 +254,7 @@ function eatAndHunt(state: GameState, explorer: ExplorerState): GameState {
   if (respect) parts.push(respect);
   const rolls = [...h.result.rolls, ...round.rolls];
   // The summary keeps what no die of the evening says: thirst, hunger, desertion (prompt 89).
-  const lastMeal: RollRecord = { kind: 'hunting', seat: explorer.seat, hex, rolls, modifiers: h.result.modifiers, total: h.result.total, needed: h.result.needed, outcome: parts.join('; '), op: 'End of turn', brief: [`${meal.fromGame || h.result.game ? `${count(defensive ? 0 : h.result.game, 'ration')} bagged` : 'nothing bagged'}, ${meal.men} eaten: ${meal.chart.food} left`, meal.summary.replace(/^no game, /, '').replace(/^\d+ rations bagged, /, '').replace(/^\d+ men ate( \([^)]*\))?(, )?/, ''), water?.summary ?? '', hunger.summary, round.summary, respect].filter(Boolean).join('; ') };
+  const lastMeal: RollRecord = { kind: 'hunting', seat: explorer.seat, hex, rolls, modifiers: h.result.modifiers, total: h.result.total, needed: h.result.needed, outcome: parts.join('; '), op: 'End of turn', brief: [mealLine(h.result.game, meal), meal.summary.replace(/^no game, /, '').replace(/^\d+ rations bagged, /, '').replace(/^\d+ men ate( \([^)]*\))?(, )?/, ''), water?.summary ?? '', hunger.summary, round.summary, respect].filter(Boolean).join('; ') };
   // The meal closes the turn's log as well as sitting on the explorer for his rail.
   state = { ...state, turn: { ...state.turn!, log: [...state.turn!.log, lastMeal] } };
   if (round.explorerDied) return { ...perish(state, { ...explorer, sick, lastMeal }, 'died', `died of sickness at ${hex}`), rng: round.rng };

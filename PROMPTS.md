@@ -661,3 +661,9 @@ card animations need an update.  when flipping them over, place the front text o
 the river orange does not flow through an unknown hex.  instead it travels through the two hexes south of that unknown hex
 
 `Outcome: the Orange's printed course no longer crosses the blank hex c12r32: it runs c11r32, c11r33, c12r33, c13r32 through the two veldt hexes south of it (board.json). It is now printed with 13 hexes of its 14 (with the Vaal), so one hex beyond its end satisfies it; scenario 050, which showed the Drainage Basin Rule there, now shows it on the Rufiji at c22r20 from Kilwa (3 of 10).`
+
+## 104. 2026-12-07
+
+I just got stuck entering my name after tappng on a qr code; when reporting hunting results use "3: 12 food from the hunt, 3 from stores, 101 left"
+
+`Outcome: (1) The QR codes on the table (at each free seat and in the options) were links, so a tap took the table itself to the phone's name page, where the name went nowhere because the table that would answer was the page just left. They are now pictures to scan: a tap does nothing (scenarios 002 and 035). (2) The hunt's answered line and the end of turn's summary read "Hunt [3] => 12 food from the hunt, 3 from stores, 101 left" ("Nothing from the hunt, …"), kept in the spec's form with the die pictured rather than "3:" (scenario 037; mealLine in rations.ts; sample-turn-text.md).`
