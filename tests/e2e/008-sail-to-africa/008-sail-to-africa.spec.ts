@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TestStepHelper } from '../helpers/test-step-helper';
 import { takeCards } from '../helpers/cards';
-import { endTurnFromRail, pressEndTurn } from '../helpers/turn';
+import { faceDisasterIfDrawn } from '../helpers/turn';
 
 const TICKETS: Record<number, string> = { 2: 'mombasa', 15: 'capetown', 22: 'lourenco-marques', 30: 'quilimane', 31: 'calabar', 32: 'kilwa', 33: 'luanda', 34: 'benguela', 35: 'port-elizabeth', 36: 'zanzibar', 39: 'durban', 43: 'brass' };
 const PORT_NAME: Record<string, string> = { khartoum: 'Khartoum', mombasa: 'Mombasa', zanzibar: 'Zanzibar', kilwa: 'Kilwa', quilimane: 'Quilimane', 'lourenco-marques': 'Lourenço Marques', durban: 'Durban', 'port-elizabeth': 'Port Elizabeth', capetown: 'Capetown', benguela: 'Benguela', luanda: 'Luanda', calabar: 'Calabar', brass: 'Brass' };
@@ -13,21 +13,25 @@ async function commission(page: Page, seat: string) {
   await expect(page.getByTestId(`explorer-token-${seat}`)).toBeVisible();
 }
 const state = (page: Page) => page.evaluate(() => window.__TABLETOP__!.getState());
-async function endTurn(page: Page, seat: string) {
-  await endTurnFromRail(page, seat);
+/** The two seconds of the telling pass (the scenario holds it): the sailing then ends the seat's turn by itself (prompt 106). */
+async function sailingTold(page: Page, seat: string) {
+  const before = await page.evaluate(() => window.__TABLETOP__!.getEvents().length);
+  await page.evaluate(() => window.dispatchEvent(new Event('sail-notice:next')));
+  await faceDisasterIfDrawn(page, before);
   await expect(page.getByTestId(`turn-marker-${seat}`)).toHaveAttribute('data-current', 'false');
 }
 
 test.describe('008 - Sail to Africa', () => {
-  test('the current explorer taps the ship, then a destination by name or a port on the map; the passage is booked at once, the sailing is told, a turn is skipped at sea and the explorer lands', async ({ page }, testInfo) => {
+  test('the current explorer taps the ship, then a destination by name or a port on the map; the passage is booked at once, the sailing is told and ends the turn, a turn is skipped at sea and the explorer lands', async ({ page }, testInfo) => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Sail to Africa',
-      'In Europe the current seat\'s panel offers the ship beside the hourglass. A tap on it lists where the hand may sail (prompt 105): each port a free ticket is held for ("Zanzibar: Free") and "Elsewhere: $500", greyed when the money raised does not cover the fare; the thirteen ports on the map become a chooser as well, the free ports marked there too. A destination tapped in the list, or a port tapped on the map, books the passage at once; "Elsewhere" only says the port is to be picked on the map. The sailing is then told at the seat\'s edge ("The explorer sets sail for Zanzibar"; a player who gave a name is named) for two seconds. The explorer skips a turn at sea and lands on the port hex.'
+      'In Europe the current seat\'s panel offers the ship beside the hourglass. A tap on it lists where the hand may sail (prompt 105): each port a free ticket is held for ("Zanzibar: Free") and "Elsewhere: $500", greyed when the money raised does not cover the fare; the thirteen ports on the map become a chooser as well, the free ports marked there too. A destination tapped in the list, or a port tapped on the map, books the passage at once; "Elsewhere" only says the port is to be picked on the map. The sailing is then told at the seat\'s edge ("The explorer sets sail for Zanzibar"; a player who gave a name is named) for two seconds, and when it has been told the turn ends by itself: no control at the rail ends it, only the undo stands there meanwhile (prompt 106). The explorer skips a turn at sea and lands on the port hex.'
     );
 
-    // The telling of the sailing is held (it fades after two seconds) so the scenario can look at it.
-    await page.goto('/table/?new=1&gameId=ABCDE&seed=1234&sail-notice=hold');
+    // The telling of the sailing is held (it fades after two seconds) so the scenario can look at it, and the table
+    // ends the turn after it as it does in play (the E2E build otherwise leaves every turn to the control).
+    await page.goto('/table/?new=1&gameId=ABCDE&seed=1234&sail-notice=hold&auto-end=1');
     await commission(page, 'bottom-1');
     await commission(page, 'top-1');
     await page.getByTestId('start-game').click();
@@ -88,11 +92,30 @@ test.describe('008 - Sail to Africa', () => {
           expect(s.explorers.find((e) => e.seat === first)!.location).toEqual({ kind: 'voyage', port: ticketPort });
           expect(s.deck!.discard).toEqual(expect.arrayContaining(hand));
           expect(s.diagnostics).toEqual([]);
+        } },
+        { spec: 'While the sailing is told the turn is still the seat\'s, but no control ends it: the rail keeps only the undo', check: async () => {
+          await expect(page.getByTestId(`turn-marker-${first}`)).toHaveAttribute('data-current', 'true');
+          await expect(page.locator('[data-testid^="end-turn-"]')).toHaveCount(0);
+          await expect(page.getByTestId(`undo-${first}`)).toBeVisible();
         } }
       ]
     });
 
-    await endTurn(page, first);
+    await sailingTold(page, first);
+
+    await steps.step('turn-ended', {
+      description: 'The telling has had its two seconds: it is gone and the turn ended by itself; the second player\'s turn is open in its panel',
+      verifications: [
+        { spec: 'The sailing is no longer told and the turn passed to the second seat without a tap', check: async () => {
+          await expect(page.locator('[data-testid^="sail-notice-"]')).toHaveCount(0);
+          await expect(page.getByTestId(`turn-marker-${second}`)).toHaveAttribute('data-current', 'true');
+          await expect(page.getByTestId(`europe-turn-${second}`)).toBeVisible();
+          const events = await page.evaluate(() => window.__TABLETOP__!.getEvents().map((e) => e.type));
+          expect(events.filter((t) => t === 'turn/ended')).toHaveLength(1);
+        } }
+      ]
+    });
+
     const s1 = await state(page);
     const secondCash = (await page.locator(`[data-testid^="card-"][data-testid$="-${second}"][data-kind="money"] .amount`).allTextContents()).reduce((a, t) => a + Number(t.replace('$', '')), 0);
     expect(s1.turn!.current).toBe(second);
@@ -134,8 +157,8 @@ test.describe('008 - Sail to Africa', () => {
       ]
     });
 
-    // The second seat ends its turn; the first explorer's turn was skipped at sea and it lands.
-    await pressEndTurn(page, second);
+    // The second sailing is told and ends its turn; the first explorer's turn was skipped at sea and it lands.
+    await sailingTold(page, second);
     await expect(page.getByTestId(`board-token-${first}`)).toBeAttached();
 
     await steps.step('arrived', {

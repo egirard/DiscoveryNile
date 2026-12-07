@@ -193,6 +193,23 @@
   $effect(() => {
     if (sailed && gameState.turn?.current !== sailed.seat.id) sailed = null;
   });
+  // The sailing ends the turn (prompt 106): once it has been told, the table appends the `turn/ended` the rail's
+  // control would, so no end-turn control is asked for. A passage taken back meanwhile (the undo stays at the rail
+  // while the telling stands) leaves the turn to be played another way. Like the turn of an expedition out of moves,
+  // it is the table that ends it, not the reducer, and under the same switch (`?auto-end`, `VITE_AUTO_END_TURN`).
+  let sailingOff = $state<string | null>(null);
+  $effect(() => {
+    const seat = sailingOff;
+    if (!seat) return;
+    if (gameState.turn?.current !== seat || explorerAt(gameState, seat)?.location.kind !== 'voyage') {
+      sailingOff = null;
+      return;
+    }
+    if (sailed) return;
+    sailingOff = null;
+    const at = seats.find((s) => s.id === seat);
+    if (at) void endTurn(at);
+  });
   async function bookPassage(port: PortId) {
     const seat = sailingSeat;
     const explorer = seat ? explorerAt(gameState, seat) : undefined;
@@ -208,7 +225,9 @@
     await game?.append('voyage/booked', { seat, port, ticketCardId: ticket ?? null, ...(companions.length ? { with: companions } : {}) });
     const at = seats.find((s) => s.id === seat);
     const booked = explorerAt(gameState, seat)?.location;
-    if (at && SAIL_NOTICE.ms > 0 && booked?.kind === 'voyage' && booked.port === port) sailed = { seat: at, text: sailNotice(seatState(at).name, port), n: ++sailedCount };
+    if (!at || booked?.kind !== 'voyage' || booked.port !== port) return;
+    if (SAIL_NOTICE.ms > 0) sailed = { seat: at, text: sailNotice(seatState(at).name, port), n: ++sailedCount };
+    if (AUTO_END_TURN) sailingOff = seat;
   }
   let splittingSeat = $state<string | null>(null);
   const splitting = $derived.by(() => {
@@ -947,6 +966,9 @@
     // A scenario holding the cards dealt face down in Europe (`?card-flip=hold`) lets their two seconds pass with this event.
     const onFlipNext = () => { for (const d of dealt.filter((x) => x.landed)) turnUp(d.id); };
     addEventListener('card-flip:next', onFlipNext);
+    // A scenario holding the telling of a sailing (`?sail-notice=hold`) lets its two seconds pass with this event.
+    const onSailNext = () => (sailed = null);
+    addEventListener('sail-notice:next', onSailNext);
     const detachTooltips = attachTooltips(document.body);
     let opened: Game | null = null;
     openGame({
@@ -980,6 +1002,7 @@
       removeEventListener('resize', onResize);
       removeEventListener('terrain-reveal:next', onRevealNext);
       removeEventListener('card-flip:next', onFlipNext);
+      removeEventListener('sail-notice:next', onSailNext);
       detachTooltips();
       opened?.close();
     };
@@ -1301,6 +1324,7 @@
                 onend={() => endTurn(seat)}
                 done={!optionsLeft}
                 europe={explorer.location.kind === 'europe'}
+                ending={sailingOff === seat.id}
                 onundo={gameState.undo?.seat === seat.id ? () => game?.append('turn/undone', { seat: seat.id, eventId: gameState.undo!.eventId }) : null}
               />
             {/if}

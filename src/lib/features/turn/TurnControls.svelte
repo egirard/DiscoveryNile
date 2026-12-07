@@ -20,8 +20,10 @@
     done?: boolean;
     /** The seat is in Europe (prompt 105): to sail or to wait is asked in its panel at the edge, so the rail offers neither. */
     europe?: boolean;
+    /** The explorer has just set sail (prompt 106): the table ends the turn once the sailing is told, so no control ends it; the undo stays meanwhile. */
+    ending?: boolean;
   }
-  let { seat, phase, onend, onundo = null, done = false, europe = false }: Props = $props();
+  let { seat, phase, onend, onundo = null, done = false, europe = false, ending = false }: Props = $props();
   let confirming = $state(false);
   $effect(() => {
     if (phase !== 'act') confirming = false;
@@ -68,8 +70,8 @@
     <span class="prompt" data-testid="{phase}-prompt-{seat}" aria-label={phase === 'negotiate' ? 'The chief awaits gifts: negotiate on the panel' : 'Trade on the panel, then finish'}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" /><path d="M7 8l-4 4 4 4" /><path d="M17 8l4 4-4 4" /></svg>
     </span>
-  {:else if europe}
-    <!-- In Europe the turn is played in the seat's panel: its row of cards, the ship and the hourglass. -->
+  {:else if europe || ending}
+    <!-- In Europe the turn is played in the seat's panel: its row of cards, the ship and the hourglass; a sailing ends the turn by itself. -->
   {:else if confirming}
     <!-- The "✕" to the left; the arrow keeps its place under the check mark. -->
     <button class="cancel" data-testid="cancel-end-turn-{seat}" aria-label="Keep playing" onclick={() => (confirming = false)}>{@render cross()}</button>

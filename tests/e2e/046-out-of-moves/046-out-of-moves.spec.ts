@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TestStepHelper } from '../helpers/test-step-helper';
 import { takeCards } from '../helpers/cards';
-import { endTurnFromRail } from '../helpers/turn';
+import { endTurnFromRail, faceDisasterIfDrawn } from '../helpers/turn';
 
 async function commission(page: Page, seat: string) {
   await page.getByTestId(`seat-join-${seat}`).click();
@@ -49,8 +49,12 @@ test.describe('046 - Out of moves', () => {
     await page.getByTestId('start-game').click();
     await takeCards(page);
     await page.getByTestId('sail-bottom-1').click();
+    // With the rule on, the sailing ends the turn too (prompt 106): no control is pressed for it.
+    const booking = (await events(page)).length;
     await page.getByTestId('choose-port-mombasa').click();
-    await passTurn(page);
+    await expect.poll(async () => (await events(page)).slice(booking).map((e) => e.type)).toEqual(expect.arrayContaining(['voyage/booked', 'turn/ended']));
+    await faceDisasterIfDrawn(page, booking + 1);
+    await expect(page.getByTestId('turn-marker-bottom-1')).toHaveAttribute('data-current', 'false');
     await passTurn(page);
     await passTurn(page);
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c25r12');

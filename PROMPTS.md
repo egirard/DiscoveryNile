@@ -673,3 +673,27 @@ I just got stuck entering my name after tappng on a qr code; when reporting hunt
 for explorers in england, let' update the ux. at the start of the player's turn, show all of the donation cards being held as a single row of cards along with the total value in a cirle to the bottom right.  If they need to discard before they can draw, then prompt them to do so as a single tap operation before dealing another card face down... the face down card will flip up after about two seconds if the player hasn't tapped it yet.  If they don't need to discard, then proceed directly to dealing the card with a similar two second timeout before auto-flip. After the cards are exposed, then the player will have a "sail" or a "wait" icon at the bottom (wait is a single-click); if they click sail, then one or more destination names will appear (Capetown: Free; Durban: Free; Elsewhere: $500) and the player can click on any of those or on a map location to pick a destination.  After clicking elsewhere, they will also need to click on the map.... the map will maintain the free locations as well for completeness.  After the user clicks on the destination a "<player> sets sail for Durban" message will appear and then fade after two seconds.
 
 `Outcome: the seat whose turn it is in Europe has a panel at its edge (EuropeTurn.svelte, turn/europe.ts): the hand in one row, its worth in a circle at the bottom right; over five cards, a tap on a card discards it; the turn's card flies from the deck and lies face down at the end of the row, turning up at a tap or after two seconds (hidden meanwhile at the rail, in the totals and in the turn's record); then the ship and the hourglass, the hourglass waiting at one tap. The ship lists "Zanzibar: Free", "Elsewhere: $500" (greyed when not afforded) and opens the map's chooser; a name or a port on the map books at once, and "… sets sail for …" stands two seconds at the edge (a seat with no name: "The explorer"). Not changed: the turn after booking is still ended by the rail's check mark, with the undo beside it. Scenarios 007, 008, 049 rewritten; 36 scenarios lost the confirm tap; G-213 lists the readings taken.`
+
+## 106. 2026-12-07
+
+after "explorer sets sail" the turn ends - skip the end turn button
+
+`Outcome: a sailing ends the turn by itself. Once "… sets sail for …" has had its two seconds the table appends the turn's end; while it stands the rail shows no end-turn control, only the undo, and a passage taken back then leaves the turn to be played on. Under the same switch as the turn that ends itself out of moves (?auto-end, VITE_AUTO_END_TURN=false in the E2E build, so the other scenarios still end the turn at the rail); scenario 008 switches it on and lets the held telling pass with the sail-notice:next event (G-214).`
+
+## 107. 2026-12-07
+
+I'll add a number of directives, but please don't start on this until I ask you to.
+
+`Outcome: noted; nothing started. Prompt 106 was finished and committed meanwhile; the directives wait for the word to begin.`
+
+## 108. 2026-12-07
+
+when the direction to copy terrain pops up, don't remove the player prompt while it resolves; when the random terrain is to be rolled, add a results table near the target hex listing the numbers 1-6 and the result. when the die is rolled, highlight the selected item and add new indicators if another terrain roll is needed (mountain jungle, for example)
+
+`Outcome: held, not started: a directive given under prompt 107, waiting for the word to begin.`
+
+## 109. 2026-12-07
+
+I found jungle swamp next to zanzibar so was turned back.  we should prompt for "in port: sail to europe or remain" using icons
+
+`Outcome: held, not started: a directive given under prompt 107, waiting for the word to begin.`
