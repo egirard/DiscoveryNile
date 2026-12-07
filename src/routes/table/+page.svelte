@@ -288,6 +288,9 @@
     const seat = seats.find((s) => s.id === gameState.turn!.current);
     const explorer = seat && explorerAt(gameState, seat.id);
     if (!seat || !explorer || explorer.location.kind !== 'hex') return null;
+    // Read and applied, the card asks for its dice (the shots at a charging rhino, card 23): until they are in the
+    // game still stands at the card, but the card has been read and makes way for the dice asked for (prompt 110).
+    if (gameState.awaiting) return null;
     const id = gameState.map[explorer.location.hex]?.tribe;
     const tribe = id != null ? gameState.tribes[id] : undefined;
     return tribe ? { seat, explorer, tribe } : null;
