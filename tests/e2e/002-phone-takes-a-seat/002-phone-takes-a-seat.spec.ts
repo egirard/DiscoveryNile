@@ -15,18 +15,25 @@ test.describe('002 - Phone takes a seat', () => {
     await expect(page.getByTestId('seat-qr-top-1')).toBeVisible();
 
     await table.step('qr-at-every-seat', {
-      description: 'Every empty seat shows a QR code linking to its hand page',
+      description: 'Every empty seat shows a QR code holding the address of its hand page',
       verifications: [
-        { spec: 'Six QR links are shown', check: async () => {
+        { spec: 'Six QR codes are shown', check: async () => {
           await expect(page.locator('[data-testid^="seat-qr-"]')).toHaveCount(6);
         } },
-        { spec: 'The top seat QR links to the hand page for session ABCDE and seat top-1', check: async () => {
-          await expect(page.getByTestId('seat-qr-top-1')).toHaveAttribute('href', /\/hand\/\?session=ABCDE&seat=top-1$/);
+        { spec: 'The top seat QR holds the address of the hand page for session ABCDE and seat top-1', check: async () => {
+          await expect(page.getByTestId('seat-qr-top-1')).toHaveAttribute('data-url', /\/hand\/\?session=ABCDE&seat=top-1$/);
+        } },
+        { spec: 'A QR code is a picture to scan, not a link: tapped on the table it leaves the table where it is, the seat still free', check: async () => {
+          await expect(page.locator('a[data-testid^="seat-qr-"]')).toHaveCount(0);
+          await page.getByTestId('seat-qr-top-1').click();
+          await expect(page).toHaveURL(/\/table\//);
+          await expect(page.getByTestId('seat-rail-top-1')).toHaveAttribute('data-taken', 'false');
+          await expect(page.getByTestId('seat-qr-top-1')).toBeVisible();
         } }
       ]
     });
 
-    const href = (await page.getByTestId('seat-qr-top-1').getAttribute('href'))!;
+    const href = (await page.getByTestId('seat-qr-top-1').getAttribute('data-url'))!;
     const { context, page: phonePage } = await openPhone(browser, `${href}&name=Bo&auto=1`);
     const phone = new TestStepHelper(phonePage, testInfo, journal, 'Phone');
 

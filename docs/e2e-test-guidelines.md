@@ -153,7 +153,7 @@ test.describe('003 - Taking a seat', () => {
 ## Multi-device scenarios
 
 - One isolated `browser.newContext()` per device. Never share storage.
-- Open a phone with `openPhone(browser, url)` from `helpers/phone.ts` (393×852, touch), using the seat's QR link `href` read from the table plus `&name=Tester&auto=1` (honoured in E2E builds only).
+- Open a phone with `openPhone(browser, url)` from `helpers/phone.ts` (393×852, touch), using the address the seat's QR code holds (its `data-url`, read from the table; the code is a picture to scan, not a link, so a tap on the table never leaves the table) plus `&name=Tester&auto=1` (honoured in E2E builds only).
 - Assert each action from the actor's view **and** the other clients' converged views.
 - Each context gets its own `TestStepHelper` sharing one `ScenarioJournal` so the README interleaves table and phone steps with an actor label.
 

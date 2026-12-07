@@ -64,10 +64,11 @@
     <div class="grid">
       {#each seats as seat (seat.id)}
         {#if qr[seat.id]}
-          <a class="qr" href={qr[seat.id].url} data-testid="options-qr-{seat.id}" aria-label="Join or rejoin seat {seat.id} from a phone">
+          <!-- A picture to scan, not a link (prompt 104): a tap would take the table itself to the phone's page. -->
+          <span class="qr" role="img" data-url={qr[seat.id].url} data-testid="options-qr-{seat.id}" aria-label="Scan with a phone to join or rejoin seat {seat.id}">
             <img src={qr[seat.id].image} alt="" />
             <span class="seat">{seat.id}</span>
-          </a>
+          </span>
         {/if}
       {/each}
     </div>

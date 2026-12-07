@@ -74,9 +74,10 @@
           <Icon name="sit" />
         </button>
         {#if qrImage && qrUrl}
-          <a class="qr" href={qrUrl} data-testid="seat-qr-{seat.id}" aria-label={`Join seat ${seat.id} from a phone`}>
+          <!-- A picture to scan, not a link (prompt 104): a tap on the table must not take the table itself to the phone's page. -->
+          <span class="qr" role="img" data-url={qrUrl} data-testid="seat-qr-{seat.id}" aria-label={`Scan with a phone to join seat ${seat.id}`}>
             <img src={qrImage} alt="" />
-          </a>
+          </span>
         {/if}
       {/if}
     </div>

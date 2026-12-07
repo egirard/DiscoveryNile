@@ -28,6 +28,7 @@ When the game supports phones, the table shows **one QR code on each seat's rail
 - The QR encodes `${origin}${base}/hand?session=<relay session>&seat=<seat id>` (with a Firebase backend, `gameId=<code>` instead of `session`).
 - Generated client-side with the `qrcode` package (`toDataURL`, error correction `M`, margin 2, around 360 px, colours from the theme).
 - Displayed as an `<a>` around an `<img>` with an `aria-label` that names the seat, so the URL is also a link for testing and for laptops.
+- The QR code on the table is a picture to scan, never a link: a tap on it must not take the table itself to the hand page, where no table would be left to answer the name entered.
 - A seat that has been taken hides its QR and shows the player's chosen icon or name instead; a "rejoin" affordance brings it back if the phone drops.
 - Since a QR code is a dense high-contrast square it is also an excellent tracking feature for an AR viewer. Keep it flat, unrotated within its own frame, and unobscured. An AR attachment also needs the table's physical geometry (see "Physical size is local configuration" in [tabletop-ux.md](tabletop-ux.md)); the table publishes it over the same relay.
 
@@ -62,7 +63,7 @@ Development and E2E builds accept `?name=<n>&auto=1` on `/hand` to prefill the n
 
 At least one scenario must:
 
-- start the relay, open the table, take seat `bottom-1` by following its QR link in a second (phone-sized) browser context, and prove the phone shows that seat's private state while the table shows only the public representation; and
+- start the relay, open the table, take seat `bottom-1` by opening the address its QR code holds in a second (phone-sized) browser context, and prove the phone shows that seat's private state while the table shows only the public representation; and
 - reload the phone and the table and prove both reconstruct the same state.
 
 Use one isolated browser context per device. Never share storage between contexts. Playwright's `webServer` can be an array; the relay is started alongside the dev server.

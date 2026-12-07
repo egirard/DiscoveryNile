@@ -38,11 +38,15 @@ test.describe('035 - Options', () => {
           const mmPerPx = (55 * 25.4) / Math.hypot(1920, 1080);
           expect(Math.abs(card.width * mmPerPx - 85.6)).toBeLessThan(2.5);
         } },
-        { spec: 'Six QR codes link to the six seats\' phone pages', check: async () => {
+        { spec: 'Six QR codes hold the addresses of the six seats\' phone pages; each is a picture to scan, not a link: tapped, the table stays where it is with its options open', check: async () => {
           for (const seat of SEATS) {
-            const href = await page.getByTestId(`options-qr-${seat}`).getAttribute('href');
-            expect(href).toContain(`seat=${seat}`);
+            const url = await page.getByTestId(`options-qr-${seat}`).getAttribute('data-url');
+            expect(url).toContain(`seat=${seat}`);
           }
+          await expect(page.locator('a[data-testid^="options-qr-"]')).toHaveCount(0);
+          await page.getByTestId('options-qr-bottom-1').click();
+          await expect(page).toHaveURL(/\/table\//);
+          await expect(page.getByTestId('options-panel')).toBeVisible();
         } },
         { spec: 'The dice are one choice of three, the table rolling chosen; choosing real dice and the table again leaves one chosen each time', check: async () => {
           const chosen = () => page.locator('[data-testid^="dice-mode-"][aria-checked="true"]');
