@@ -46,7 +46,6 @@ test.describe('011 - Rivers, oases and cataracts', () => {
     expect((await state(page)).turn!.current).toBe('bottom-1');
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page);
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c25r12');

@@ -12,14 +12,15 @@ export async function endTurnFromRail(page: Page, seat: string) {
 }
 
 /**
- * Tap the control that ends the seat's turn and confirm when it asks: with something left to do the hourglass or the
- * arrow asks for confirmation; with nothing left the control is a check mark that ends the turn at once (prompt 46).
+ * Tap the control that ends the seat's turn and confirm when it asks: with something left to do in Africa the arrow
+ * asks for confirmation; with nothing left the control is a check mark that ends the turn at once (prompt 46), and
+ * in Europe the hourglass in the seat's panel waits at one tap (prompt 105).
  */
 export async function pressEndTurn(page: Page, seat: string) {
   const end = page.getByTestId(`end-turn-${seat}`);
   const icon = await end.getAttribute('data-icon');
   await end.click();
-  if (icon !== 'check') await page.getByTestId(`confirm-end-turn-${seat}`).click();
+  if (icon === 'next') await page.getByTestId(`confirm-end-turn-${seat}`).click();
 }
 
 /** Once more events than `after` are in: if the turn stands at its disaster card, apply it. */

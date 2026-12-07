@@ -76,7 +76,6 @@ test.describe('043 - An explored hex', () => {
     expect((await state(page)).turn!.current).toBe('bottom-1');
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-brass').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page); // round 2: bottom-1 lands at Brass and that turn is skipped
     await passTurn(page);

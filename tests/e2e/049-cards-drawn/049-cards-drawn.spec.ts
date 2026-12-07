@@ -15,14 +15,12 @@ const centre = async (page: Page, id: string, nth = 0) => {
 };
 /** Let a card held in its turning over (`?card-turn=hold:<t>`) finish. */
 const turned = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('card-turn:next')));
-/** Turn over the card lying face down on the seat's turn record, and take the card it shows. */
-async function turnOverAndTake(page: Page, seat: string) {
-  await page.getByTestId(`card-waiting-${seat}`).click();
-  await expect(page.getByTestId(`card-turning-${seat}`)).toBeVisible();
-  await turned(page);
-  await expect(page.getByTestId(`card-turning-${seat}`)).toHaveCount(0);
-  await page.getByTestId(`take-cards-${seat}`).click();
-  await expect(page.getByTestId(`take-cards-${seat}`)).toHaveCount(0);
+/** Turn up the card lying face down in the seat's row in Europe (prompt 105), as a tap does. */
+async function turnUp(page: Page, seat: string) {
+  const down = page.locator(`[data-testid="europe-row-${seat}"] [data-face="down"]`);
+  await expect(down).toHaveCount(1);
+  await down.click();
+  await expect(page.getByTestId(`europe-turn-${seat}`)).toHaveAttribute('data-stage', 'ready');
 }
 /** End the current seat's turn, discarding first if it is over the hand limit. */
 async function passTurn(page: Page) {
@@ -48,11 +46,11 @@ async function outfit(page: Page, seat: string, purchases: Record<string, number
 }
 
 test.describe('049 - Cards drawn', () => {
-  test('the deck lies on the table as a deck of cards; a card drawn flies from it face down to its player\'s turn record, waits there, and turns over at a tap; it does not fly while the last turn\'s hunt still stands', async ({ page }, testInfo) => {
+  test('the deck lies on the table as a deck of cards; a card dealt in Europe flies from it face down into its player\'s row, a disaster card to the turn record, where it turns over at a tap; nothing flies while the last turn\'s hunt still stands', async ({ page }, testInfo) => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Cards drawn',
-      'The deck is a deck of cards (prompts 95 and 100): a card\'s size, face down, its back the whole card of static/DisasterCard.webp, lying a quarter turn round beside the board and as thick as it is deep in cards. No number stands on it, since nothing in the game turns on how many are left, and the discards are not shown at all. A card drawn flies from the deck to the player who drew it: along an arc, lifted off the table and turning to face that player, face down, to land on that player\'s turn record. There it lies until the player taps it; then it turns over, its words on the hidden side coming round to be read, travelling and growing as it turns into the panel that shows the card at the edge (prompt 102). A draw does not fly while the last turn\'s result, its hunt, still stands at an edge: it waits until that is dismissed. The scenarios\' build has no flight, so every other scenario sees the cards at once; this one stops the cards in the air (`?card-flight=hold:0.47`) and then lets them fly (`?card-flight=60`), holding each card part-way through its turning over (`?card-turn=hold:0.7`).'
+      'The deck is a deck of cards (prompts 95 and 100): a card\'s size, face down, its back the whole card of static/DisasterCard.webp, lying a quarter turn round beside the board and as thick as it is deep in cards. No number stands on it, since nothing in the game turns on how many are left, and the discards are not shown at all. A card drawn flies from the deck to the player who drew it: along an arc, lifted off the table and turning to face that player, face down. A card dealt to a player in Europe lands in its own place at the end of that player\'s row of cards (prompt 105) and lies there face down until tapped (or for two seconds, held here with `?card-flip=hold`), then turns up where it lies. A disaster card lands on its player\'s turn record; there it lies until the player taps it, then it turns over, its words on the hidden side coming round to be read, travelling and growing as it turns into the panel that shows the card at the edge (prompt 102). A draw does not fly while the last turn\'s result, its hunt, still stands at an edge: it waits until that is dismissed. The scenarios\' build has no flight, so every other scenario sees the cards at once; this one stops the cards in the air (`?card-flight=hold:0.47`) and then lets them fly (`?card-flight=60`), holding each card part-way through its turning over (`?card-turn=hold:0.7`).'
     );
 
     // Seed 863 as scenario 038: bottom-1 first, with the fare to Mombasa.
@@ -116,89 +114,67 @@ test.describe('049 - Cards drawn', () => {
     });
 
     // The table loaded again with the cards flying in earnest (60 ms): cards drawn before the table looked do not fly
-    // again, so the hands are shown at the edges and taken. bottom-1 books passage to Mombasa and ends the turn;
-    // top-1's turn opens in Europe with a card drawn.
-    await page.goto('/table/?gameId=ABCDE&card-flight=60&card-turn=hold:0.7');
-    await expect(page.getByTestId('donations-bottom-1')).toBeVisible();
+    // again, so bottom-1's hand lies in its row and top-1's is shown at its edge and taken. bottom-1 books passage to
+    // Mombasa and ends the turn; top-1's turn opens in Europe with a card dealt. A card dealt in Europe is held face
+    // down (`card-flip=hold`; it turns up by itself after two seconds) and a card turning over is held part-way.
+    await page.goto('/table/?gameId=ABCDE&card-flight=60&card-turn=hold:0.7&card-flip=hold');
+    await expect(page.getByTestId('europe-turn-bottom-1')).toBeVisible();
+    await expect(page.getByTestId('donations-top-1')).toBeVisible();
     await expect(page.locator('[data-testid^="card-flight-"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="europe-row-bottom-1"] [data-face="down"]')).toHaveCount(0);
     await takeCards(page);
     expect((await state(page)).turn!.current).toBe('bottom-1');
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
-    await expect(page.getByTestId('card-waiting-top-1')).toBeVisible();
+    const dealt = (await state(page)).explorers.find((e) => e.seat === 'top-1')!.hand.at(-1)!;
+    await expect(page.getByTestId(`europe-card-${dealt}-top-1`)).toBeVisible();
 
-    await steps.step('face-down-on-the-turn-record', {
-      description: 'top-1\'s turn opens with a card drawn: it has flown from the deck and lies face down on top-1\'s turn record at the rail, turned to that player. The card itself is not shown yet',
+    await steps.step('face-down-in-the-row', {
+      description: 'top-1\'s turn opens in Europe with a card dealt (prompt 105): it has flown from the deck and lies face down in its own place at the end of top-1\'s row of cards, standing on its end as the cards beside it. What it is is not shown yet',
       verifications: [
-        { spec: 'One card lies face down at top-1\'s rail, on the turn record, and nothing is in the air', check: async () => {
+        { spec: 'One card lies face down in top-1\'s row, the last of it, and nothing is in the air or on the turn record', check: async () => {
           await expect(page.locator('[data-testid^="card-flight-"]')).toHaveCount(0);
-          await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(1);
-          const card = page.getByTestId('card-waiting-top-1');
-          await expect(card).toHaveAttribute('data-count', '1');
-          await expect(card).toHaveAttribute('aria-label', 'A card drawn, face down: tap to turn it over');
-          await expect(card).toHaveCSS('rotate', '180deg');
-          const c = await centre(page, 'card-waiting-top-1');
-          const record = await centre(page, 'roll-log-top-1');
-          expect(Math.abs(c.x - record.x)).toBeLessThan(3);
-          expect(Math.abs(c.y - record.y)).toBeLessThan(3);
+          await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(0);
+          const card = page.getByTestId(`europe-card-${dealt}-top-1`);
+          await expect(card).toHaveAttribute('data-face', 'down');
+          await expect(card).toHaveAttribute('aria-label', 'A card dealt, face down: tap to turn it up');
+          await expect(card.locator('.back')).toBeVisible();
+          const c = await centre(page, `europe-card-${dealt}-top-1`);
+          const row = (await page.getByTestId('europe-row-top-1').boundingBox())!;
+          expect(c.x).toBeGreaterThan(row.x);
+          expect(c.x).toBeLessThan(row.x + row.width);
+          expect(Math.abs(c.y - (row.y + row.height / 2))).toBeLessThan(3);
+          expect(c.h).toBeGreaterThan(c.w * 1.3);
         } },
-        { spec: 'The card drawn is in the hand by the rules, and waits unseen at the edge until the card is turned', check: async () => {
+        { spec: 'The card dealt is in the hand by the rules; neither the ship nor the hourglass is offered until it is turned', check: async () => {
           const s = await state(page);
           expect(s.turn!.current).toBe('top-1');
           expect(s.explorers.find((e) => e.seat === 'top-1')!.unseen).toHaveLength(1);
-          await expect(page.getByTestId('donations-top-1')).toBeHidden();
+          await expect(page.getByTestId('europe-turn-top-1')).toHaveAttribute('data-stage', 'dealt');
+          await expect(page.locator('[data-testid^="end-turn-"]')).toHaveCount(0);
         } }
       ]
     });
 
-    await page.getByTestId('card-waiting-top-1').click();
-    await expect(page.getByTestId('card-turning-top-1')).toBeVisible();
+    await page.getByTestId(`europe-card-${dealt}-top-1`).click();
+    await expect(page.getByTestId('europe-turn-top-1')).toHaveAttribute('data-stage', 'ready');
 
-    await steps.step('turning-over', {
-      description: 'top-1 taps the card and it turns over (prompt 102), held here seven tenths of the way: what the card says is on its hidden side, read as it comes round, and as it turns the card travels from the turn record and grows toward the panel that will show it',
+    await steps.step('turned-up-in-the-row', {
+      description: 'top-1 taps the card and it turns up where it lies, among the cards held; the hourglass and, if the hand can pay for it, the ship are offered',
       verifications: [
-        { spec: 'The face-down card has given way to the card turning, held at 0.7 of its turn; its hidden side carries the panel\'s own words', check: async () => {
-          await expect(page.getByTestId('card-waiting-top-1')).toHaveCount(0);
-          await expect(page.getByTestId('card-turning-top-1')).toHaveAttribute('data-hold', '0.7');
-          const words = ((await page.getByTestId('donations-top-1').textContent()) ?? '').trim();
-          expect(words.length).toBeGreaterThan(0);
-          expect(((await page.getByTestId('card-face-top-1').textContent()) ?? '').trim()).toBe(words);
-        } },
-        { spec: 'The turning card is on its way from the turn record to the panel\'s place, bigger than the card and not yet the panel\'s size; the panel itself is not shown yet', check: async () => {
-          const card = await centre(page, 'card-turning-top-1');
-          const record = await centre(page, 'roll-log-top-1');
-          const panel = await centre(page, 'donations-edge-top-1');
-          const between = (v: number, a: number, b: number) => v > Math.min(a, b) - 1 && v < Math.max(a, b) + 1;
-          expect(between(card.y, record.y, panel.y)).toBe(true);
-          expect(Math.abs(card.y - record.y)).toBeGreaterThan(Math.abs(card.y - panel.y));
-          await expect(page.getByTestId('donations-top-1')).toBeHidden();
-        } }
-      ]
-    });
-
-    await turned(page);
-    await expect(page.getByTestId('card-turning-top-1')).toHaveCount(0);
-    await expect(page.getByTestId('donations-top-1')).toBeVisible();
-
-    await steps.step('turned-over', {
-      description: 'The turn done, the card drawn is shown in full at top-1\'s edge, to be taken as before',
-      verifications: [
-        { spec: 'The face-down card is gone and the donation is shown at the edge with its control to take it', check: async () => {
-          await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(0);
-          await expect(page.locator('[data-testid^="card-turning-"]')).toHaveCount(0);
-          await expect(page.getByTestId('donations-top-1')).toHaveAttribute('data-count', '1');
-          await expect(page.getByTestId('take-cards-top-1')).toBeVisible();
+        { spec: 'No card is face down, the card dealt shows its donation, and the hourglass stands in the panel', check: async () => {
+          await expect(page.locator('[data-testid="europe-row-top-1"] [data-face="down"]')).toHaveCount(0);
+          await expect(page.getByTestId(`europe-card-${dealt}-top-1`)).toHaveAttribute('data-face', 'up');
+          await expect(page.getByTestId('end-turn-top-1')).toHaveAttribute('data-icon', 'hourglass');
         } }
       ]
     });
 
     // On to Africa: bottom-1 lands at Mombasa and outfits; physical dice on, so the evening's hunt is asked for and
     // its result stands at the edge until dismissed. One printed hex north, and the turn is ended.
-    await page.getByTestId('take-cards-top-1').click();
     await passTurn(page); // top-1; round 2: bottom-1 lands and that turn is skipped
-    await turnOverAndTake(page, 'top-1');
+    await turnUp(page, 'top-1');
     await passTurn(page);
     await outfit(page, 'bottom-1', { askaris: 5, bearers: 6, food: 60 });
     await page.getByTestId('options-se').click();
@@ -211,32 +187,98 @@ test.describe('049 - Cards drawn', () => {
     await page.getByTestId('die-face-4-bottom-1').click();
     await expect(page.getByTestId('dice-result-bottom-1')).toBeVisible();
     await expect.poll(async () => (await state(page)).turn!.current).toBe('top-1');
+    const later = (await state(page)).explorers.find((e) => e.seat === 'top-1')!.hand.at(-1)!;
 
     await steps.step('draw-waits-for-the-hunt', {
-      description: 'bottom-1\'s turn has ended with its hunt, whose result still stands at bottom-1\'s edge. top-1\'s turn has begun and its card is drawn, but nothing flies yet: the draw waits until the hunt\'s result is dismissed',
+      description: 'bottom-1\'s turn has ended with its hunt, whose result still stands at bottom-1\'s edge. top-1\'s turn has begun and its card is dealt, but nothing flies yet: its place at the end of the row is empty until the hunt\'s result is dismissed',
       verifications: [
-        { spec: 'The hunt\'s result stands; it is top-1\'s turn with a card drawn; no card is in the air or lying face down, and the card is not shown', check: async () => {
+        { spec: 'The hunt\'s result stands; it is top-1\'s turn with a card dealt; no card is in the air, and the card\'s place in the row is empty', check: async () => {
           await expect(page.getByTestId('dice-result-bottom-1')).toBeVisible();
           const s = await state(page);
           expect(s.turn!.current).toBe('top-1');
           expect(s.explorers.find((e) => e.seat === 'top-1')!.unseen).toHaveLength(1);
           await expect(page.locator('[data-testid^="card-flight-"]')).toHaveCount(0);
           await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(0);
-          await expect(page.getByTestId('donations-top-1')).toBeHidden();
+          await expect(page.getByTestId(`europe-card-${later}-top-1`)).toBeHidden();
         } }
       ]
     });
 
     await page.getByTestId('dice-result-ok-bottom-1').click();
-    await expect(page.getByTestId('card-waiting-top-1')).toBeVisible();
+    await expect(page.getByTestId(`europe-card-${later}-top-1`)).toBeVisible();
 
     await steps.step('flies-once-dismissed', {
-      description: 'The hunt\'s result is dismissed, and now the card flies: it lies face down on top-1\'s turn record, waiting to be turned over',
+      description: 'The hunt\'s result is dismissed, and now the card flies: it lies face down in its place in top-1\'s row, waiting to be turned up',
       verifications: [
-        { spec: 'The result is gone, and top-1\'s card lies face down at the rail', check: async () => {
+        { spec: 'The result is gone, and top-1\'s card lies face down in the row', check: async () => {
           await expect(page.getByTestId('dice-result-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('card-waiting-top-1')).toHaveAttribute('data-count', '1');
-          await expect(page.getByTestId('donations-top-1')).toBeHidden();
+          await expect(page.getByTestId(`europe-card-${later}-top-1`)).toHaveAttribute('data-face', 'down');
+          await expect(page.locator('[data-testid^="card-flight-"]')).toHaveCount(0);
+          expect((await state(page)).diagnostics).toEqual([]);
+        } }
+      ]
+    });
+
+    // top-1 turns its card up and waits. bottom-1's turn in the field opens on a disaster card: that card still flies
+    // to its player's turn record and waits there, face down, to be turned over into its panel (prompts 100 and 102).
+    await turnUp(page, 'top-1');
+    await page.getByTestId('end-turn-top-1').click();
+    await expect(page.getByTestId('card-waiting-bottom-1')).toBeVisible();
+
+    await steps.step('disaster-card-on-the-turn-record', {
+      description: 'bottom-1\'s turn in Africa opens on a disaster card: it has flown from the deck and lies face down on bottom-1\'s turn record at the rail, turned to that player; the card itself is not shown yet',
+      verifications: [
+        { spec: 'One card lies face down on bottom-1\'s turn record, and nothing is in the air', check: async () => {
+          await expect(page.locator('[data-testid^="card-flight-"]')).toHaveCount(0);
+          await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(1);
+          const card = page.getByTestId('card-waiting-bottom-1');
+          await expect(card).toHaveAttribute('data-count', '1');
+          await expect(card).toHaveAttribute('aria-label', 'A card drawn, face down: tap to turn it over');
+          const c = await centre(page, 'card-waiting-bottom-1');
+          const record = await centre(page, 'roll-log-bottom-1');
+          expect(Math.abs(c.x - record.x)).toBeLessThan(3);
+          expect(Math.abs(c.y - record.y)).toBeLessThan(3);
+          await expect(page.getByTestId('disaster-panel-bottom-1')).toBeHidden();
+        } }
+      ]
+    });
+
+    await page.getByTestId('card-waiting-bottom-1').click();
+    await expect(page.getByTestId('card-turning-bottom-1')).toBeVisible();
+
+    await steps.step('turning-over', {
+      description: 'bottom-1 taps the card and it turns over (prompt 102), held here seven tenths of the way: what the card says is on its hidden side, read as it comes round, and as it turns the card travels from the turn record and grows toward the panel that will show it',
+      verifications: [
+        { spec: 'The face-down card has given way to the card turning, held at 0.7 of its turn; its hidden side carries the panel\'s own words', check: async () => {
+          await expect(page.getByTestId('card-waiting-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('card-turning-bottom-1')).toHaveAttribute('data-hold', '0.7');
+          const words = ((await page.getByTestId('disaster-text-bottom-1').textContent()) ?? '').trim();
+          expect(words.length).toBeGreaterThan(0);
+          expect((await page.getByTestId('card-face-bottom-1').textContent()) ?? '').toContain(words);
+        } },
+        { spec: 'The turning card is on its way from the turn record to the panel\'s place; the panel itself is not shown yet', check: async () => {
+          const card = await centre(page, 'card-turning-bottom-1');
+          const record = await centre(page, 'roll-log-bottom-1');
+          const panel = await centre(page, 'disaster-edge-bottom-1');
+          const between = (v: number, a: number, b: number) => v > Math.min(a, b) - 1 && v < Math.max(a, b) + 1;
+          expect(between(card.y, record.y, panel.y)).toBe(true);
+          expect(Math.abs(card.y - record.y)).toBeGreaterThan(Math.abs(card.y - panel.y));
+          await expect(page.getByTestId('disaster-panel-bottom-1')).toBeHidden();
+        } }
+      ]
+    });
+
+    await turned(page);
+    await expect(page.getByTestId('card-turning-bottom-1')).toHaveCount(0);
+    await expect(page.getByTestId('disaster-panel-bottom-1')).toBeVisible();
+
+    await steps.step('turned-over', {
+      description: 'The turn done, the disaster card is shown in full at bottom-1\'s edge, to be read and faced as before',
+      verifications: [
+        { spec: 'The face-down card is gone and the disaster card stands at the edge with its control', check: async () => {
+          await expect(page.locator('[data-testid^="card-waiting-"]')).toHaveCount(0);
+          await expect(page.locator('[data-testid^="card-turning-"]')).toHaveCount(0);
+          await expect(page.getByTestId('face-disaster-bottom-1')).toBeVisible();
           expect((await state(page)).diagnostics).toEqual([]);
         } }
       ]

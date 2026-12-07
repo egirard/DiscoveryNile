@@ -51,7 +51,6 @@ test.describe('042 - One player at the table', () => {
     expect((await state(page)).turn!.current).toBe('bottom-1');
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-kilwa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page); // round 2: bottom-1 lands at Kilwa and that turn is skipped
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c23r18');

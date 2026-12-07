@@ -77,7 +77,6 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await takeCards(page);
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-brass').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page);
     await passTurn(page);

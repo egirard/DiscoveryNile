@@ -69,6 +69,9 @@ test.describe('050 - River drainage', () => {
     await commission(page, 'top-1');
     await page.getByTestId('start-game').click();
     await takeCards(page);
+    // The passage is booked first: the panel of bottom-1's turn in Europe (prompt 105) would stand over the Niger's name.
+    await page.getByTestId('sail-bottom-1').click();
+    await page.getByTestId('choose-port-kilwa').click();
     await page.getByTestId('label-river-orange').hover();
     await expect(page.getByTestId('drainage-popup-orange')).toBeVisible();
     // A tap pins the panel (a table has no hover), which also keeps it up for the picture, taken with the mouse away.
@@ -100,9 +103,6 @@ test.describe('050 - River drainage', () => {
     await page.getByTestId('drainage-orange').click();
     await page.mouse.move(5, 5);
     await expect(page.locator('[data-testid^="drainage-popup-"]')).toHaveCount(0);
-    await page.getByTestId('sail-bottom-1').click();
-    await page.getByTestId('choose-port-kilwa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page);
     await passTurn(page);

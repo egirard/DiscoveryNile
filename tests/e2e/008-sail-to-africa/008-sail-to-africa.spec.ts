@@ -4,6 +4,7 @@ import { takeCards } from '../helpers/cards';
 import { endTurnFromRail, pressEndTurn } from '../helpers/turn';
 
 const TICKETS: Record<number, string> = { 2: 'mombasa', 15: 'capetown', 22: 'lourenco-marques', 30: 'quilimane', 31: 'calabar', 32: 'kilwa', 33: 'luanda', 34: 'benguela', 35: 'port-elizabeth', 36: 'zanzibar', 39: 'durban', 43: 'brass' };
+const PORT_NAME: Record<string, string> = { khartoum: 'Khartoum', mombasa: 'Mombasa', zanzibar: 'Zanzibar', kilwa: 'Kilwa', quilimane: 'Quilimane', 'lourenco-marques': 'Lourenço Marques', durban: 'Durban', 'port-elizabeth': 'Port Elizabeth', capetown: 'Capetown', benguela: 'Benguela', luanda: 'Luanda', calabar: 'Calabar', brass: 'Brass' };
 const PORT_HEX: Record<string, string> = { khartoum: 'c20r1', mombasa: 'c25r12', zanzibar: 'c23r15', kilwa: 'c23r18', quilimane: 'c21r25', 'lourenco-marques': 'c18r31', durban: 'c17r34', 'port-elizabeth': 'c14r36', capetown: 'c10r36', benguela: 'c7r21', luanda: 'c7r19', calabar: 'c4r8', brass: 'c2r8' };
 
 async function commission(page: Page, seat: string) {
@@ -18,82 +19,71 @@ async function endTurn(page: Page, seat: string) {
 }
 
 test.describe('008 - Sail to Africa', () => {
-  test('the current explorer chooses a port of entry on the map, pays or uses a ticket, skips a turn at sea and lands', async ({ page }, testInfo) => {
+  test('the current explorer taps the ship, then a destination by name or a port on the map; the passage is booked at once, the sailing is told, a turn is skipped at sea and the explorer lands', async ({ page }, testInfo) => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Sail to Africa',
-      'In Europe the current seat offers a sail control. It turns the thirteen ports on the map into a chooser: a port the explorer holds a free ticket for shows the ticket, the others show the $500 fare, and ports the explorer cannot afford are greyed out. A tap on the ship puts the check mark on it with the "✕" to its right, in the hourglass\'s place; a tap on a port chooses it, and the check mark books: the whole hand becomes the expedition budget (less the fare), the explorer is at sea, and after one skipped turn the token lands on the port hex.'
+      'In Europe the current seat\'s panel offers the ship beside the hourglass. A tap on it lists where the hand may sail (prompt 105): each port a free ticket is held for ("Zanzibar: Free") and "Elsewhere: $500", greyed when the money raised does not cover the fare; the thirteen ports on the map become a chooser as well, the free ports marked there too. A destination tapped in the list, or a port tapped on the map, books the passage at once; "Elsewhere" only says the port is to be picked on the map. The sailing is then told at the seat\'s edge ("The explorer sets sail for Zanzibar"; a player who gave a name is named) for two seconds. The explorer skips a turn at sea and lands on the port hex.'
     );
 
-    await page.goto('/table/?new=1&gameId=ABCDE&seed=1234');
+    // The telling of the sailing is held (it fades after two seconds) so the scenario can look at it.
+    await page.goto('/table/?new=1&gameId=ABCDE&seed=1234&sail-notice=hold');
     await commission(page, 'bottom-1');
     await commission(page, 'top-1');
     await page.getByTestId('start-game').click();
-    await takeCards(page); // the hands dealt wait in full at the edges (prompt 44)
+    await takeCards(page); // the hand dealt to the seat not on turn waits in full at its edge (prompt 44)
     const s0 = await state(page);
     const first = s0.turn!.current;
     const second = first === 'bottom-1' ? 'top-1' : 'bottom-1';
     const hand = s0.explorers.find((e) => e.seat === first)!.hand;
-    const ticketCard = hand.find((id) => TICKETS[Number(id.replace('card-', ''))]);
-    const ticketPort = ticketCard ? TICKETS[Number(ticketCard.replace('card-', ''))] : null;
+    const tickets = hand.map((id) => TICKETS[Number(id.replace('card-', ''))]).filter(Boolean);
+    const ticketPort = tickets[0] ?? null;
     const cash = (await page.locator(`[data-testid^="card-"][data-testid$="-${first}"][data-kind="money"] .amount`).allTextContents()).reduce((a, t) => a + Number(t.replace('$', '')), 0);
 
     await page.getByTestId(`sail-${first}`).click();
 
-    await steps.step('choose-port', {
-      description: 'The ship opens the port chooser on the map: tickets, fares and unaffordable ports are marked; the ship carries the check mark, not yet live, and the "✕" to its right would stay in Europe',
+    await steps.step('destinations', {
+      description: 'The ship lists where the hand may sail: free to each port a ticket is held for, and elsewhere for $500, greyed here because only $400 was raised; the ports on the map are a chooser too, the free ones marked; the "✕" would stay in Europe',
       verifications: [
-        { spec: 'All thirteen ports became choosable', check: async () => {
+        { spec: 'The panel lists a destination for each free ticket, by the port\'s name, and Elsewhere for the fare', check: async () => {
+          expect(tickets.length, 'seed 1234 deals the first player free tickets').toBeGreaterThan(0);
+          await expect(page.getByTestId(`europe-turn-${first}`)).toHaveAttribute('data-stage', 'sailing');
+          const names = await page.locator(`[data-testid="destinations-${first}"] button`).allTextContents();
+          expect(names).toEqual([...tickets.map((t) => `${PORT_NAME[t]}: Free`), 'Elsewhere: $500']);
+          await expect(page.getByTestId(`destination-elsewhere-${first}`)).toHaveAttribute('aria-disabled', String(cash < 500));
+        } },
+        { spec: 'All thirteen ports became choosable on the map; a port a ticket is held for shows the ticket there as well, another the fare or that it cannot be afforded', check: async () => {
           await expect(page.locator('[data-testid^="choose-port-"]')).toHaveCount(13);
+          for (const t of tickets) await expect(page.getByTestId(`port-${t}`)).toHaveAttribute('data-fare', 'ticket');
+          const other = tickets.includes('mombasa') ? 'kilwa' : 'mombasa';
+          await expect(page.getByTestId(`port-${other}`)).toHaveAttribute('data-fare', cash >= 500 ? 'cash' : 'none');
+          await expect(page.getByTestId(`choose-port-${other}`)).toHaveAttribute('aria-label', cash >= 500 ? /for \$500$/ : /cannot afford/);
         } },
-        { spec: 'The check mark is on the ship but waits for a port; the "✕" is to its right, where the hourglass was', check: async () => {
-          const confirm = page.getByTestId(`confirm-sail-${first}`);
-          const cancel = page.getByTestId(`cancel-sail-${first}`);
-          await expect(confirm).toHaveAttribute('aria-disabled', 'true');
-          await expect(page.getByTestId(`end-turn-${first}`)).toHaveCount(0);
-          const [c, x] = await Promise.all([confirm.boundingBox(), cancel.boundingBox()]);
-          expect(x!.x).toBeGreaterThanOrEqual(c!.x + c!.width - 1);
-          expect(Math.abs(x!.y - c!.y)).toBeLessThan(2);
-        } },
-        { spec: 'A port the explorer holds a ticket for shows the ticket; Mombasa shows the $500 fare if affordable', check: async () => {
-          expect(ticketPort, 'seed 1234 deals the first player a free ticket').not.toBeNull();
-          await expect(page.getByTestId(`port-${ticketPort}`)).toHaveAttribute('data-fare', 'ticket');
-          const mombasa = ticketPort === 'mombasa' ? 'kilwa' : 'mombasa';
-          await expect(page.getByTestId(`port-${mombasa}`)).toHaveAttribute('data-fare', cash >= 500 ? 'cash' : 'none');
-          await expect(page.getByTestId(`choose-port-${mombasa}`)).toHaveAttribute('aria-label', cash >= 500 ? /for \$500$/ : /cannot afford/);
-        } }
-      ]
-    });
-
-    await page.getByTestId(`choose-port-${ticketPort}`).click();
-
-    await steps.step('port-chosen', {
-      description: 'The ticket\'s port is tapped: it is marked on the map and the check mark on the ship is live; nothing is booked yet',
-      verifications: [
-        { spec: 'The chosen port is marked and the others are not; the confirmation is live; the explorer is still in Europe', check: async () => {
-          await expect(page.getByTestId(`port-${ticketPort}`)).toHaveAttribute('data-selected', 'true');
-          await expect(page.locator('[data-testid^="port-"][data-selected="true"]')).toHaveCount(1);
-          await expect(page.getByTestId(`confirm-sail-${first}`)).toHaveAttribute('aria-disabled', 'false');
+        { spec: 'The "✕" stands where the ship and the hourglass stood; nothing is booked yet', check: async () => {
+          await expect(page.getByTestId(`cancel-sail-${first}`)).toBeVisible();
+          await expect(page.locator('[data-testid^="end-turn-"]')).toHaveCount(0);
           await expect(page.getByTestId(`explorer-token-${first}`)).toHaveAttribute('data-location', 'europe');
         } }
       ]
     });
 
-    await page.getByTestId(`confirm-sail-${first}`).click();
+    await page.getByTestId(`destination-${ticketPort}-${first}`).click();
 
-    await steps.step('booked', {
-      description: 'The check mark books passage with the ticket: the explorer is at sea, the hand became the budget, the chooser closed',
+    await steps.step('booked-by-name', {
+      description: 'The free destination is tapped in the list: the passage is booked at once with the ticket, the sailing is told at the seat\'s edge, the explorer is at sea and the hand became the budget',
       verifications: [
+        { spec: 'The sailing is told: the seat was taken at the table and gave no name, so its explorer is named', check: async () => {
+          await expect(page.getByTestId(`sail-notice-${first}`)).toHaveText(`The explorer sets sail for ${PORT_NAME[ticketPort!]}`);
+        } },
         { spec: 'The rail token shows the explorer at sea and the budget equals the money raised (no fare with a ticket)', check: async () => {
           await expect(page.getByTestId(`explorer-token-${first}`)).toHaveAttribute('data-location', 'voyage');
           await expect(page.getByTestId(`at-sea-${first}`)).toBeVisible();
           await expect(page.getByTestId(`money-${first}`)).toHaveText(`$${cash}`);
           await expect(page.getByTestId(`hand-${first}`)).toHaveAttribute('data-count', '0');
         } },
-        { spec: 'The chooser is closed, the sail control is gone, and the hand went to the discard pile', check: async () => {
+        { spec: 'The chooser and the panel are closed, and the hand went to the discard pile', check: async () => {
           await expect(page.locator('[data-testid^="choose-port-"]')).toHaveCount(0);
-          await expect(page.getByTestId(`sail-${first}`)).toHaveCount(0);
-          await expect(page.getByTestId(`confirm-sail-${first}`)).toHaveCount(0);
+          await expect(page.getByTestId(`europe-turn-${first}`)).toHaveCount(0);
           const s = await state(page);
           expect(s.explorers.find((e) => e.seat === first)!.location).toEqual({ kind: 'voyage', port: ticketPort });
           expect(s.deck!.discard).toEqual(expect.arrayContaining(hand));
@@ -103,24 +93,63 @@ test.describe('008 - Sail to Africa', () => {
     });
 
     await endTurn(page, first);
-    // The second seat ends its turn; the first explorer's turn is skipped at sea, so the marker
-    // comes straight back to the second seat. Wait for the landing instead.
+    const s1 = await state(page);
+    const secondCash = (await page.locator(`[data-testid^="card-"][data-testid$="-${second}"][data-kind="money"] .amount`).allTextContents()).reduce((a, t) => a + Number(t.replace('$', '')), 0);
+    expect(s1.turn!.current).toBe(second);
+    expect(secondCash, 'seed 1234 deals the second player the fare').toBeGreaterThanOrEqual(500);
+    const secondTickets = s1.explorers.find((e) => e.seat === second)!.hand.map((id) => TICKETS[Number(id.replace('card-', ''))]).filter(Boolean);
+    const paid = ['mombasa', 'kilwa', 'luanda'].find((p) => !secondTickets.includes(p))!;
+    await page.getByTestId(`sail-${second}`).click();
+    await page.getByTestId(`destination-elsewhere-${second}`).click();
+
+    await steps.step('elsewhere', {
+      description: 'The second player, with the fare in hand, taps the ship and then "Elsewhere: $500": nothing is booked yet, the panel asks for a port on the map, where every port can be afforded and the free ones keep their mark',
+      verifications: [
+        { spec: 'Elsewhere is marked as chosen and the panel asks for a port on the map; the explorer is still in Europe', check: async () => {
+          await expect(page.getByTestId(`destination-elsewhere-${second}`)).toHaveAttribute('aria-pressed', 'true');
+          await expect(page.getByTestId(`europe-heading-${second}`)).toHaveText('Tap a port on the map');
+          await expect(page.getByTestId(`explorer-token-${second}`)).toHaveAttribute('data-location', 'europe');
+        } },
+        { spec: 'On the map the ports a ticket is held for are free and every other port is offered for the fare', check: async () => {
+          for (const t of secondTickets) await expect(page.getByTestId(`port-${t}`)).toHaveAttribute('data-fare', 'ticket');
+          await expect(page.locator('[data-testid^="port-"][data-fare="cash"]')).toHaveCount(13 - new Set(secondTickets).size);
+          await expect(page.locator('[data-testid^="port-"][data-fare="none"]')).toHaveCount(0);
+        } }
+      ]
+    });
+
+    await page.getByTestId(`choose-port-${paid}`).click();
+
+    await steps.step('booked-on-the-map', {
+      description: 'A port is tapped on the map: the passage is booked there at once for $500, and the sailing is told at the second seat\'s edge',
+      verifications: [
+        { spec: 'The sailing is told with the port\'s name; the explorer is at sea with the money raised less the fare', check: async () => {
+          await expect(page.getByTestId(`sail-notice-${second}`)).toHaveText(`The explorer sets sail for ${PORT_NAME[paid]}`);
+          await expect(page.getByTestId(`explorer-token-${second}`)).toHaveAttribute('data-location', 'voyage');
+          await expect(page.getByTestId(`money-${second}`)).toHaveText(`$${secondCash - 500}`);
+          const s = await state(page);
+          expect(s.explorers.find((e) => e.seat === second)!.location).toEqual({ kind: 'voyage', port: paid });
+          expect(s.diagnostics).toEqual([]);
+        } }
+      ]
+    });
+
+    // The second seat ends its turn; the first explorer's turn was skipped at sea and it lands.
     await pressEndTurn(page, second);
     await expect(page.getByTestId(`board-token-${first}`)).toBeAttached();
 
     await steps.step('arrived', {
-      description: 'After the skipped turn at sea the explorer stands on the port hex and the turn has passed on',
+      description: 'After the skipped turn at sea the first explorer stands on the port hex; the telling of the sailing went with the turn it belonged to',
       verifications: [
         { spec: 'The board shows the explorer token on the chosen port hex and the rail token says in port', check: async () => {
           await expect(page.getByTestId(`board-token-${first}`)).toHaveAttribute('data-hex', PORT_HEX[ticketPort!]);
           await expect(page.getByTestId(`explorer-token-${first}`)).toHaveAttribute('data-location', 'port');
           await expect(page.getByTestId(`in-port-${first}`)).toBeVisible();
-        } },
-        { spec: 'The voyage turn was skipped: it is the second seat\'s turn again in round 2', check: async () => {
           const s = await state(page);
-          expect(s.turn).toMatchObject({ current: second, round: 2, phase: 'act' });
           expect(s.explorers.find((e) => e.seat === first)!.location).toEqual({ kind: 'port', port: ticketPort });
-          await expect(page.getByTestId(`turn-marker-${second}`)).toHaveAttribute('data-current', 'true');
+        } },
+        { spec: 'No sailing is told any more', check: async () => {
+          await expect(page.locator('[data-testid^="sail-notice-"]')).toHaveCount(0);
         } }
       ]
     });

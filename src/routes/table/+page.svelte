@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { base } from '$app/paths';
   import QRCode from 'qrcode';
   import { openGame, type Game } from '$lib/game/store';
@@ -27,6 +27,8 @@
   import { drainageCounts } from '$features/map/drainage';
   import CardFlight from '$features/cards/CardFlight.svelte';
   import CardWaiting from '$features/cards/CardWaiting.svelte';
+  import EuropeTurn from '$features/turn/EuropeTurn.svelte';
+  import { dealtInEurope, destinations, sailNotice, timing, FLIP_MS, SAIL_NOTICE_MS, type Destination } from '$features/turn/europe';
   import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, turnSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
   import TurnControls from '$features/turn/TurnControls.svelte';
@@ -35,7 +37,7 @@
   import { card as cardOf, handValue, type CardId } from '$features/cards/deck';
   import { BOARD, type PortId } from '$features/map/manifest';
   import type { BoardToken, PortChoice } from '$features/map/HexBoard.svelte';
-  import { PASSAGE_FARE, waterAvailable, WATER_STEP, worksOwed, portOf, explorerSeats } from '$features/turn/reducer';
+  import { HAND_LIMIT, PASSAGE_FARE, waterAvailable, WATER_STEP, worksOwed, portOf, explorerSeats } from '$features/turn/reducer';
   import ExpeditionChart from '$features/expedition/ExpeditionChart.svelte';
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
@@ -147,21 +149,29 @@
     await game?.append('cards/discarded', { seat: seat.id, cardIds: [id] });
   }
 
-  // Sailing: the current seat opens the port chooser on the map; a port tap chooses, the check mark at the rail books (prompt 17).
+  // Sailing (prompt 105): the ship in the seat's panel opens the port chooser on the map and lists where the hand may
+  // sail; a destination named in the panel, or a port tapped on the map, books the passage at once. "Elsewhere" only
+  // says the port is to be picked on the map. The sailing is then told at the seat's edge for two seconds.
   let sailingSeat = $state<string | null>(null);
-  let chosenPort = $state<PortId | null>(null);
+  let elsewhere = $state(false);
   function toggleSailing(seat: string) {
     sailingSeat = sailingSeat === seat ? null : seat;
-    chosenPort = null;
+    elsewhere = false;
   }
+  /** Money the sailing seat can put to the fare: its own hand and what the companions chosen pool. */
+  const sailingCash = (seat: string) => {
+    const explorer = explorerAt(gameState, seat);
+    if (!explorer) return 0;
+    return handValue(explorer.hand) + (sailingSeat === seat ? pooling.filter((s) => poolable.includes(s)).reduce((sum, s) => sum + handValue(explorerAt(gameState, s)!.hand), 0) : 0);
+  };
   const portChoices = $derived.by((): Partial<Record<PortId, PortChoice>> | null => {
     if (!sailingSeat || gameState.turn?.current !== sailingSeat) return null;
     const explorer = explorerAt(gameState, sailingSeat);
     if (!explorer || explorer.location.kind !== 'europe') return null;
-    const cash = handValue(explorer.hand) + pooling.filter((s) => poolable.includes(s)).reduce((sum, s) => sum + handValue(explorerAt(gameState, s)!.hand), 0);
+    const cash = sailingCash(sailingSeat);
     const tickets = new Set(explorer.hand.map((id) => cardOf(id).donation).filter((d) => d.kind === 'ticket').map((d) => (d as { port: PortId }).port));
     const out: Partial<Record<PortId, PortChoice>> = {};
-    for (const id of Object.keys(BOARD.ports) as PortId[]) out[id] = { fare: tickets.has(id) ? 'ticket' : cash >= PASSAGE_FARE ? 'cash' : 'none', selected: chosenPort === id };
+    for (const id of Object.keys(BOARD.ports) as PortId[]) out[id] = { fare: tickets.has(id) ? 'ticket' : cash >= PASSAGE_FARE ? 'cash' : 'none', selected: false };
     return out;
   });
   // Companions in Europe chosen to pool their donations and sail along (rules §13).
@@ -170,23 +180,35 @@
     if (!sailingSeat) return [];
     return gameState.explorers.filter((e) => e.seat !== sailingSeat && e.location.kind === 'europe' && e.party === null).map((e) => e.seat);
   });
-  function choosePort(port: PortId) {
-    chosenPort = chosenPort === port ? null : port;
-  }
-  async function bookPassage() {
+  const SAIL_NOTICE = timing(typeof location === 'undefined' ? '' : location.search, 'sail-notice', import.meta.env.VITE_SAIL_NOTICE_MS, SAIL_NOTICE_MS);
+  let sailed = $state<{ seat: Seat; text: string; n: number } | null>(null);
+  let sailedCount = 0;
+  $effect(() => {
+    const told = sailed;
+    if (!told || SAIL_NOTICE.hold) return;
+    const t = setTimeout(() => { if (sailed === told) sailed = null; }, SAIL_NOTICE.ms);
+    return () => clearTimeout(t);
+  });
+  // The telling goes with the turn it belongs to.
+  $effect(() => {
+    if (sailed && gameState.turn?.current !== sailed.seat.id) sailed = null;
+  });
+  async function bookPassage(port: PortId) {
     const seat = sailingSeat;
-    const port = chosenPort;
     const explorer = seat ? explorerAt(gameState, seat) : undefined;
-    if (!seat || !port || !explorer || portChoices?.[port]?.fare === 'none') return;
+    if (!seat || !explorer || portChoices?.[port]?.fare === 'none') return;
     const ticket = explorer.hand.find((id) => {
       const d = cardOf(id).donation;
       return d.kind === 'ticket' && d.port === port;
     });
     const companions = pooling.filter((s) => poolable.includes(s));
     sailingSeat = null;
-    chosenPort = null;
+    elsewhere = false;
     pooling = [];
     await game?.append('voyage/booked', { seat, port, ticketCardId: ticket ?? null, ...(companions.length ? { with: companions } : {}) });
+    const at = seats.find((s) => s.id === seat);
+    const booked = explorerAt(gameState, seat)?.location;
+    if (at && SAIL_NOTICE.ms > 0 && booked?.kind === 'voyage' && booked.port === port) sailed = { seat: at, text: sailNotice(seatState(at).name, port), n: ++sailedCount };
   }
   let splittingSeat = $state<string | null>(null);
   const splitting = $derived.by(() => {
@@ -460,7 +482,7 @@
   const CARD_FLIGHT = flightSetting(typeof location === 'undefined' ? '' : location.search, import.meta.env.VITE_CARD_FLIGHT_MS);
   const CARD_TURN_HOLD = turnSetting(typeof location === 'undefined' ? '' : location.search);
   type Drawn = ReturnType<typeof cardsDrawn>[number];
-  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number }
+  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number; slot?: CardId }
   interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number }
   let pendingDraws = $state<Drawn[]>([]);
   let flights = $state<Flight[]>([]);
@@ -477,6 +499,65 @@
     if (CARD_FLIGHT.ms === 0 || drawn.length === 0) return;
     pendingDraws = [...pendingDraws, ...drawn];
   }
+  // A turn in Europe (prompt 105): the cards dealt to the seat whose turn it is lie face down in its row, each in
+  // the place it flew to, until tapped or until two seconds have passed; then the seat sails or waits.
+  const CARD_FLIP = timing(typeof location === 'undefined' ? '' : location.search, 'card-flip', import.meta.env.VITE_CARD_FLIP_MS, FLIP_MS);
+  interface Dealt { seat: string; id: CardId; landed: boolean }
+  let dealt = $state<Dealt[]>([]);
+  let pendingDeals = $state<Dealt[]>([]);
+  function dealCards(seat: string, ids: CardId[]) {
+    const flying = CARD_FLIGHT.ms > 0;
+    const made = ids.map((id) => ({ seat, id, landed: !flying }));
+    dealt = [...dealt, ...made];
+    if (flying) pendingDeals = [...pendingDeals, ...made];
+  }
+  /** The cards lying face down in a seat's row: what they are is told nowhere on the table until they are turned. */
+  const downAt = (seat: string): CardId[] => dealt.filter((d) => d.seat === seat).map((d) => d.id);
+  function turnUp(id: CardId) {
+    clearTimeout(flipTimers.get(id));
+    flipTimers.delete(id);
+    dealt = dealt.filter((d) => d.id !== id);
+  }
+  // Each card that has landed turns up by itself in its time; a scenario holding the turn (`?card-flip=hold`) moves it on with `card-flip:next`.
+  const flipTimers = new Map<CardId, ReturnType<typeof setTimeout>>();
+  $effect(() => {
+    // The first turn's card waits out the roll for first player: its two seconds begin with the turn.
+    if (starting) return;
+    for (const d of dealt) {
+      if (!d.landed || CARD_FLIP.hold || flipTimers.has(d.id)) continue;
+      flipTimers.set(d.id, setTimeout(() => { flipTimers.delete(d.id); turnUp(d.id); }, CARD_FLIP.ms));
+    }
+  });
+  // A card that left the hand, or a turn that moved on, is no longer waiting to be turned.
+  $effect(() => {
+    const turn = gameState.turn;
+    const explorer = turn && explorerAt(gameState, turn.current);
+    const keep = (d: Dealt) => Boolean(explorer && explorer.seat === d.seat && explorer.location.kind === 'europe' && explorer.hand.includes(d.id));
+    if (untrack(() => dealt.some((d) => !keep(d)))) dealt = untrack(() => dealt).filter(keep);
+    if (untrack(() => pendingDeals.some((d) => !keep(d)))) pendingDeals = untrack(() => pendingDeals).filter(keep);
+  });
+  $effect(() => {
+    if (pendingDeals.length === 0 || starting || lingering || reveal || revealQueue.length) return;
+    const deals = pendingDeals;
+    void tick().then(() => {
+      if (pendingDeals !== deals) return;
+      const deck = centreOf(document.querySelector('[data-testid="deck"]'));
+      const made: Flight[] = [];
+      const down: CardId[] = [];
+      deals.forEach((d, i) => {
+        const seat = seats.find((s) => s.id === d.seat);
+        const place = document.querySelector(`[data-testid="europe-card-${d.id}-${d.seat}"]`)?.parentElement ?? null;
+        const to = centreOf(place);
+        // No row to land in (the seat's panel stands aside): the card is simply there, face down, when the row returns.
+        if (!deck || !seat || !to) return void down.push(d.id);
+        // The card stands on its end in the row, as on the deck: it lands a quarter turn round from its player's facing.
+        made.push({ id: ++flightId, seat: d.seat, from: deck, to, width: Math.max(to.width, to.height), facing: rotationFor(seat.edge) + 90, delay: i * STAGGER_MS, count: 1, slot: d.id });
+      });
+      pendingDeals = [];
+      if (down.length) dealt = dealt.map((d) => (down.includes(d.id) ? { ...d, landed: true } : d));
+      flights = [...flights, ...made];
+    });
+  });
   $effect(() => {
     if (pendingDraws.length === 0 || lingering || reveal || revealQueue.length) return;
     const drawn = pendingDraws;
@@ -504,6 +585,8 @@
   /** A card has landed: the last of its draw leaves one card lying face down on the turn record. */
   function landed(f: Flight) {
     flights = flights.filter((x) => x.id !== f.id);
+    // A card dealt into the row in Europe lies in its own place there (prompt 105), not on the turn record.
+    if (f.slot) return void (dealt = dealt.map((d) => (d.id === f.slot ? { ...d, landed: true } : d)));
     if (flights.some((x) => x.seat === f.seat)) return;
     const earlier = waitingCards.find((w) => w.seat === f.seat);
     waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0) }];
@@ -517,7 +600,10 @@
     // A game loaded again (the page reloaded, prompt 101) is shown as it stands: nothing that happened before the
     // table looked is played out again, neither the cards drawn nor the directions rolled.
     if (before.gameId === now.gameId) {
-      flyCards(cardsDrawn(before, now));
+      // The seat whose turn it is in Europe is dealt its cards into its row; any other draw flies to the turn record.
+      const row = (CARD_FLIP.ms > 0 || CARD_FLIP.hold) && gameEvents.at(-1)?.type !== 'turn/undone' ? dealtInEurope(before, now) : null;
+      flyCards(cardsDrawn(before, now).filter((d) => !(row && d.kind === 'donation' && d.seat === row.seat)));
+      if (row) dealCards(row.seat, row.ids);
       playReveal(revealSteps(before, now));
     }
     if (AUTO_END_TURN) {
@@ -586,6 +672,8 @@
   });
   /** Where the manual tray stands, for the dice panels to open clear of it (prompt 67). */
   const trayRect = $derived(manual && physical ? { x: dockPlace.x, y: dockPlace.y, w: dockW, h: dockH } : null);
+  /** The dice's corner whenever it is on the table, the camera's picture as well as the tray: the panel of a turn in Europe, a row of cards wide, stands clear of it (prompt 105). */
+  const dockRect = $derived(physical && diceTray ? { x: dockPlace.x, y: dockPlace.y, w: dockW, h: dockH } : null);
   let dicecamStatus = $state<DicecamStatus>('starting');
   let dicecamSeen = $state<number | null>(null);
   /** The reading is the tray as it already lay, not a throw (prompts 20 and 21): the status line waits for a roll. */
@@ -754,7 +842,10 @@
     const past = gameState.history.map(own).filter((t) => t.log.length > 0);
     const turn = gameState.turn;
     if (!turn) return past;
-    const now = own({ round: turn.round, seat: turn.current, log: turn.log });
+    let now = own({ round: turn.round, seat: turn.current, log: turn.log });
+    // A card lying face down in the row is not named in the turn's record either (prompt 105): its line waits with it.
+    let hidden = turn.current === seat ? downAt(seat).length : 0;
+    if (hidden) now = { ...now, log: now.log.map((r) => r).reverse().map((r) => (hidden > 0 && r.kind === 'action' && r.outcome.startsWith('drew ') ? (hidden--, { ...r, outcome: 'a card is dealt, face down' }) : r)).reverse() };
     return turn.current === seat || now.log.length > 0 ? [...past, now] : past;
   }
   let retiringSeat = $state<string | null>(null);
@@ -821,7 +912,21 @@
       targetsRect = { x, y, w: Math.max(...boxes.map((b) => b.right)) - x, h: Math.max(...boxes.map((b) => b.bottom)) - y };
     });
   });
-  const donationPanels = $derived(starting ? [] : seats.filter((seat) => unseenAt(seat.id).length > 0 && !busySeats.has(seat.id)));
+  // The seat whose turn it is in Europe (prompt 105): its whole hand in a row at its edge, with what the turn asks
+  // of it, while no other panel of the seat's is up and it is not picking hexes to publish.
+  const europeTurn = $derived.by(() => {
+    const turn = gameState.turn;
+    if (!turn || starting || gameState.ended || (turn.phase !== 'act' && turn.phase !== 'discard')) return null;
+    const seat = seats.find((s) => s.id === turn.current);
+    const explorer = seat && explorerAt(gameState, seat.id);
+    if (!seat || !explorer || explorer.location.kind !== 'europe') return null;
+    // Picking hexes to publish on the map, the panel stands aside; with none left to pick it is back.
+    if (busySeats.has(seat.id) || (publishingSeat === seat.id && publishTargets.length > 0)) return null;
+    const cash = sailingCash(seat.id);
+    const sail = destinations(explorer.hand, cash, PASSAGE_FARE);
+    return { seat, explorer, cash, over: turn.phase === 'discard' ? explorer.hand.length - HAND_LIMIT : 0, sail: sail.free.length || sail.elsewhere.affordable ? sail : null };
+  });
+  const donationPanels = $derived(starting ? [] : seats.filter((seat) => unseenAt(seat.id).length > 0 && !busySeats.has(seat.id) && !(gameState.turn?.current === seat.id && explorerAt(gameState, seat.id)?.location.kind === 'europe')));
   async function takeCards(seat: string) {
     await game?.append('cards/seen', { seat });
   }
@@ -839,6 +944,9 @@
     // A scenario holding the terrain's reveal (`?terrain-reveal=hold`) steps it on with this event.
     const onRevealNext = () => nextReveal();
     addEventListener('terrain-reveal:next', onRevealNext);
+    // A scenario holding the cards dealt face down in Europe (`?card-flip=hold`) lets their two seconds pass with this event.
+    const onFlipNext = () => { for (const d of dealt.filter((x) => x.landed)) turnUp(d.id); };
+    addEventListener('card-flip:next', onFlipNext);
     const detachTooltips = attachTooltips(document.body);
     let opened: Game | null = null;
     openGame({
@@ -871,6 +979,7 @@
     return () => {
       removeEventListener('resize', onResize);
       removeEventListener('terrain-reveal:next', onRevealNext);
+      removeEventListener('card-flip:next', onFlipNext);
       detachTooltips();
       opened?.close();
     };
@@ -886,7 +995,7 @@
   data-mm-per-px={k}
 >
   <div class="board" data-testid="board" data-e2e-fit style="inset: {inset.top}px {inset.right}px {inset.bottom}px {inset.left}px">
-    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={choosePort} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} flowing={riverKnownSoFar(gameState)} drained={drainageCounts(gameState.map)} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
+    <HexBoard width={boardW} height={boardH} touch={target} tokens={boardTokens} {portChoices} onport={bookPassage} mapped={gameState.map} caches={Object.values(gameState.caches)} targets={boardTargets} onhex={move} publishable={publishTargets} onpublish={publish} {reveal} {around} flowing={riverKnownSoFar(gameState)} drained={drainageCounts(gameState.map)} veiled={veiledHex} provisional={provisionalTerrain(awaiting)} />
   </div>
 
   {#if canStart}
@@ -942,13 +1051,43 @@
     <EdgePanel seat={r.seat} {viewport} inset={railDepth + target * 0.4} testid="first-player-edge-{r.seat.id}" raised clear={trayRect}>
       <FirstPlayerRoll seat={r.seat.id} values={r.values} winner={r.winner} decided={r.decided} />
       {#if r.decided && unseenAt(r.seat.id).length}
-        <!-- The hand dealt, in full under the roll (prompt 44), while the table stands still. -->
+        <!-- The hand dealt, in full under the roll (prompt 44), while the table stands still; the first turn's card is not among them, it waits face down (prompt 105). -->
         <div class="landing" data-landing={landing.has(r.seat.id)}>
-          <DonationCards seat={r.seat.id} ids={unseenAt(r.seat.id)} ontake={() => takeCards(r.seat.id)} />
+          <DonationCards seat={r.seat.id} ids={unseenAt(r.seat.id).filter((id) => !downAt(r.seat.id).includes(id))} ontake={() => takeCards(r.seat.id)} />
         </div>
       {/if}
     </EdgePanel>
   {/each}
+  {#if europeTurn}
+    {@const e = europeTurn}
+    <EdgePanel seat={e.seat} {viewport} inset={railDepth + target * 0.4} testid="europe-turn-edge-{e.seat.id}" clear={dockRect}>
+      <EuropeTurn
+        seat={e.seat.id}
+        hand={e.explorer.hand}
+        total={e.cash - handValue(downAt(e.seat.id))}
+        faceDown={downAt(e.seat.id)}
+        inFlight={dealt.filter((d) => d.seat === e.seat.id && !d.landed).map((d) => d.id)}
+        over={e.over}
+        sail={e.sail}
+        sailing={sailingSeat === e.seat.id}
+        {elsewhere}
+        ondiscard={(id) => discard(e.seat, id)}
+        onturn={turnUp}
+        onwait={() => endTurn(e.seat)}
+        onsail={() => toggleSailing(e.seat.id)}
+        onstay={() => toggleSailing(e.seat.id)}
+        ondestination={(d: Destination) => bookPassage(d.port)}
+        onelsewhere={() => (elsewhere = !elsewhere)}
+      />
+    </EdgePanel>
+  {/if}
+  {#if sailed}
+    {#key sailed.n}
+      <EdgePanel seat={sailed.seat} {viewport} inset={railDepth + target * 0.4} testid="sail-notice-edge-{sailed.seat.id}" clear={dockRect}>
+        <p class="sail-notice" class:held={SAIL_NOTICE.hold} data-testid="sail-notice-{sailed.seat.id}" role="status" style="--ms:{SAIL_NOTICE.ms}ms">{sailed.text}</p>
+      </EdgePanel>
+    {/key}
+  {/if}
   {#each donationPanels as seat (seat.id)}
     <div class="landing" data-landing={landing.has(seat.id)}>
       <EdgePanel {seat} {viewport} inset={railDepth + target * 0.4} testid="donations-edge-{seat.id}">
@@ -1075,7 +1214,11 @@
             <!-- A hand swollen by publication (a card per hex) overlaps its cards so the rail still fits; the limit applies next turn. -->
             <span class="hand" class:crowded={explorer.hand.length > 7} style="--overlap:{explorer.hand.length > 7 ? Math.min(0.85, 0.4 + (explorer.hand.length - 7) * 0.06) : 0}" data-testid="hand-{seat.id}" data-count={explorer.hand.length}>
               {#each explorer.hand as id (id)}
-                <Card {id} seat={seat.id} onselect={discarding ? (c) => discard(seat, c) : undefined} />
+                {#if downAt(seat.id).includes(id)}
+                  <span class="card-down" data-testid="card-{id}-{seat.id}" data-face="down" aria-label="A card dealt, face down"></span>
+                {:else}
+                  <Card {id} seat={seat.id} onselect={discarding ? (c) => discard(seat, c) : undefined} />
+                {/if}
               {/each}
             </span>
             {@const party = partyOf(gameState, explorer)}
@@ -1088,7 +1231,7 @@
                 {#if party.leader === seat.id}{party.members.length}{:else}<span class="leader" style="--colour:{colourFor(holderOf(gameState, explorer).seat)}"></span>{/if}
               </span>
             {:else}
-              <span class="money" data-testid="money-{seat.id}" aria-label={explorer.location.kind === 'europe' ? 'Money raised' : 'Expedition budget'}>${explorer.location.kind === 'europe' ? handValue(explorer.hand) : explorer.money}</span>
+              <span class="money" data-testid="money-{seat.id}" aria-label={explorer.location.kind === 'europe' ? 'Money raised' : 'Expedition budget'}>${explorer.location.kind === 'europe' ? handValue(explorer.hand.filter((id) => !downAt(seat.id).includes(id))) : explorer.money}</span>
             {/if}
             {#if party && explorer.chart}
               <span class="party" data-testid="party-{seat.id}" data-party={party.id} data-leader={party.leader} data-mover={moverOf(gameState, party)} aria-label="Leading a joint expedition with {party.members.filter((s) => s !== seat.id).join(', ')}; it moves on {moverOf(gameState, party)}'s turn">
@@ -1156,13 +1299,8 @@
                 seat={seat.id}
                 phase={gameState.turn.phase}
                 onend={() => endTurn(seat)}
-                onsail={explorer.location.kind === 'europe' && canSailNow ? () => toggleSailing(seat.id) : null}
                 done={!optionsLeft}
-                waiting={explorer.location.kind === 'europe'}
-                sailing={sailingSeat === seat.id}
-                portChosen={sailingSeat === seat.id && chosenPort !== null && portChoices?.[chosenPort]?.fare !== 'none'}
-                onbook={bookPassage}
-                onstay={() => toggleSailing(seat.id)}
+                europe={explorer.location.kind === 'europe'}
                 onundo={gameState.undo?.seat === seat.id ? () => game?.append('turn/undone', { seat: seat.id, eventId: gameState.undo!.eventId }) : null}
               />
             {/if}
@@ -1311,6 +1449,34 @@
   /* Cards on their way from the deck (prompt 95): the panel that will show them keeps its place, unseen, until they land. */
   .landing {
     display: contents;
+  }
+  /* A card dealt and not yet turned up, at the rail: its back, the size of the cards beside it. */
+  .card-down {
+    width: calc(var(--target) * 1.15);
+    height: calc(var(--target) * 1.6);
+    border-radius: 6px;
+    box-sizing: border-box;
+    border: 2px solid var(--paper);
+    background: repeating-linear-gradient(45deg, #5b4a2a 0 6px, #4a3c22 6px 12px);
+  }
+  /* "<player> sets sail for Durban" (prompt 105): read for its two seconds, fading through the last part of them. */
+  .sail-notice {
+    margin: 0;
+    font-family: 'Nile Sans', 'DejaVu Sans', sans-serif;
+    font-size: calc(var(--target) * 0.42);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  :global([data-testid^='sail-notice-edge-']) {
+    pointer-events: none;
+    animation: sail-notice-fade var(--ms, 2000ms) ease-in forwards;
+  }
+  :global([data-testid^='sail-notice-edge-']:has(.held)) {
+    animation: none;
+  }
+  @keyframes sail-notice-fade {
+    0%, 70% { opacity: 1; }
+    100% { opacity: 0; }
   }
   .landing[data-landing='true'] {
     visibility: hidden;

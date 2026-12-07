@@ -150,7 +150,6 @@ test.describe('032 - Responsive pass at 27" and 55"', () => {
     });
 
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await expect(page.getByTestId('explorer-token-bottom-1')).toHaveAttribute('data-location', 'voyage');
     // The other five seats take their turns; bottom-1 lands in round 2 (a turn that passes by itself) and outfits in round 3.
     for (let i = 0; i < 12 && !(await page.getByTestId('expedition-chart-bottom-1').isVisible()); i++) await passTurn(page);

@@ -61,12 +61,10 @@ test.describe('012 - Movement rates', () => {
     expect((await state(page)).turn!.current).toBe('bottom-1');
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-durban').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await page.getByTestId('sail-top-1').click();
     await expect(page.getByTestId('port-brass')).toHaveAttribute('data-fare', 'ticket');
     await page.getByTestId('choose-port-brass').click();
-    await page.getByTestId('confirm-sail-top-1').click();
     await passTurn(page);
     // Round 2 is skipped at sea by both; round 3 opens with bottom-1 at Durban.
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c17r34');

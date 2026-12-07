@@ -77,7 +77,7 @@ test.describe('006 - First player and donations', () => {
       description: 'Play begins: the stations clear, and the roll is one line in every seat\'s log, each seat\'s four dice and total and who goes first: the seat that waits has it as its latest line, the high roller has already drawn and keeps it behind that line; each rail shows five face-up cards; the piles are on the board',
       verifications: [
         { spec: 'The cards waiting are three targets wide and their disaster text a quarter larger than first drawn (prompt 62): readable at the table', check: async () => {
-          const card = page.locator('[data-testid^="donation-card-"][data-testid$="-bottom-1"]').first();
+          const card = page.locator('[data-testid^="donation-card-"]').first(); // at the seat not on turn: the first player's hand lies in its row (prompt 105)
           const target = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('[style*="--target"]')!).getPropertyValue('--target')));
           expect((await card.boundingBox())!.width).toBeCloseTo(target * 3, 0);
           expect(await card.locator('.text').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(target * 0.2125, 0);
@@ -143,24 +143,28 @@ test.describe('006 - First player and donations', () => {
     const before = await page.evaluate(() => window.__TABLETOP__!.getState());
     await page.reload();
 
-    // The cards are taken at both edges: the first player's six (the hand dealt and the card drawn) and the other seat's five.
-    await expect(page.getByTestId('donations-bottom-1')).toBeVisible();
-    await expect(page.getByTestId('donations-top-1')).toBeVisible();
-    await page.getByTestId('take-cards-bottom-1').click();
-    await page.getByTestId('take-cards-top-1').click();
+    // The first player's hand lies in the row of its turn in Europe (prompt 105), the card its turn drew with it;
+    // the other seat's five still wait in full at its edge, and are taken there.
+    const first = before.turn!.current;
+    const other = first === 'bottom-1' ? 'top-1' : 'bottom-1';
+    await expect(page.getByTestId(`europe-turn-${first}`)).toHaveAttribute('data-count', '6');
+    await expect(page.getByTestId(`donations-${first}`)).toHaveCount(0);
+    await expect(page.getByTestId(`donations-${other}`)).toBeVisible();
+    await page.getByTestId(`take-cards-${other}`).click();
     await expect(page.locator('[data-testid^="donations-"]')).toHaveCount(0);
 
     await steps.step('cards-taken', {
-      description: 'After the pause the cards still wait at both edges, the first player\'s with the sixth card its turn drew; a tap on Take at each edge puts them away, a cards/seen event a seat, and the hands stay at the rails',
+      description: 'After the pause the first player\'s six cards (the hand dealt and the card its turn drew) lie in one row at its edge, their worth in a circle, the ship and the hourglass beneath; the other seat\'s five waited at its edge, and a tap on Take put them away, a cards/seen event, the hand staying at the rail',
       verifications: [
-        { spec: 'Both panels are gone, two cards/seen events were recorded, nothing waits, and the hands are five and six at the rails', check: async () => {
+        { spec: 'The other seat\'s panel is gone and its cards/seen event recorded; the first player\'s row holds its six cards face up; the hands are five and six at the rails', check: async () => {
           const s = await page.evaluate(() => window.__TABLETOP__!.getState());
           const events = await page.evaluate(() => window.__TABLETOP__!.getEvents());
-          expect(events.filter((e) => e.type === 'cards/seen').map((e) => e.payload)).toEqual([{ seat: 'bottom-1' }, { seat: 'top-1' }]);
-          for (const e of s.explorers) expect(e.unseen).toEqual([]);
-          const first = s.turn!.current;
+          expect(events.filter((e) => e.type === 'cards/seen').map((e) => e.payload)).toEqual([{ seat: other }]);
+          expect(s.explorers.find((e) => e.seat === other)!.unseen).toEqual([]);
+          await expect(page.locator(`[data-testid="europe-row-${first}"] [data-face="up"]`)).toHaveCount(6);
+          await expect(page.getByTestId(`europe-total-${first}`)).toHaveText(await page.getByTestId(`money-${first}`).innerText());
           await expect(page.getByTestId(`hand-${first}`)).toHaveAttribute('data-count', '6');
-          await expect(page.getByTestId(`hand-${first === 'bottom-1' ? 'top-1' : 'bottom-1'}`)).toHaveAttribute('data-count', '5');
+          await expect(page.getByTestId(`hand-${other}`)).toHaveAttribute('data-count', '5');
           expect(s.diagnostics).toEqual([]);
         } }
       ]
@@ -179,9 +183,9 @@ test.describe('006 - First player and donations', () => {
           expect(after.turn).toEqual(before.turn);
           await expect(page.getByTestId(`turn-marker-${before.turn!.current}`)).toHaveAttribute('data-current', 'true');
         } },
-        { spec: 'The stream replayed: game/created, two seats and commissions, game/started, game/begun, and the cards taken at each seat', check: async () => {
+        { spec: 'The stream replayed: game/created, two seats and commissions, game/started, game/begun, and the cards taken at the seat not on turn', check: async () => {
           const events = await page.evaluate(() => window.__TABLETOP__!.getEvents());
-          expect(events.map((e) => e.type)).toEqual(['game/created', 'seat/taken', 'explorer/commissioned', 'seat/taken', 'explorer/commissioned', 'game/started', 'game/begun', 'cards/seen', 'cards/seen']);
+          expect(events.map((e) => e.type)).toEqual(['game/created', 'seat/taken', 'explorer/commissioned', 'seat/taken', 'explorer/commissioned', 'game/started', 'game/begun', 'cards/seen']);
         } }
       ]
     });

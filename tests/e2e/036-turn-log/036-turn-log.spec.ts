@@ -56,7 +56,6 @@ test.describe('036 - The log', () => {
     expect((await state(page)).turn!.current).toBe('bottom-1');
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await endTurn(page, 'bottom-1');
     await endTurn(page, 'top-1');
     await endTurn(page, 'top-1');

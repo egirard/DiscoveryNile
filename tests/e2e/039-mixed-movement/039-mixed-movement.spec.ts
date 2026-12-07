@@ -61,7 +61,6 @@ test.describe('039 - Mixed movement', () => {
     await page.getByTestId('sail-bottom-1').click();
     await expect(page.getByTestId('port-brass')).toHaveAttribute('data-fare', 'ticket');
     await page.getByTestId('choose-port-brass').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page); // round 2: bottom-1 lands at Brass and that turn is skipped
     await passTurn(page);

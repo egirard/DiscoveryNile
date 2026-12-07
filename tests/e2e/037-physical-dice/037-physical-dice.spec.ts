@@ -256,7 +256,6 @@ test.describe('037 - Physical dice', () => {
     await page.getByTestId('sail-bottom-1').click();
     await expect(page.getByTestId('port-mombasa')).toHaveAttribute('data-fare', 'ticket');
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await endTurn(page, 'bottom-1');
     await expect(page.getByTestId('turn-marker-top-1')).toHaveAttribute('data-current', 'true');
     // The turn at sea is skipped, so the marker comes straight back to top-1 once the explorer has landed.

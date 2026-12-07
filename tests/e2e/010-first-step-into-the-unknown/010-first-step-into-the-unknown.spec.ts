@@ -36,7 +36,6 @@ test.describe('010 - First step into the unknown', () => {
     await page.getByTestId('sail-bottom-1').click();
     await expect(page.getByTestId('port-mombasa')).toHaveAttribute('data-fare', 'ticket');
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await endTurn(page, 'bottom-1');
     await endTurn(page, 'top-1');
     await expect(page.getByTestId('board-token-bottom-1')).toHaveAttribute('data-hex', 'c25r12');

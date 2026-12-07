@@ -50,7 +50,6 @@ test.describe('046 - Out of moves', () => {
     await takeCards(page);
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page);
     await passTurn(page);

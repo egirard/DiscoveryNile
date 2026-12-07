@@ -1,23 +1,15 @@
 <script lang="ts">
-  // The current seat's turn controls at its rail: a discard prompt while over the hand limit, otherwise
-  // the control that ends the turn and, in Europe, the ship that sails. Each asks for confirmation in
-  // its own place (PROMPTS.md, prompt 17; docs/tabletop-ux.md: consequential actions confirm): the tapped
-  // control takes a check mark and the other becomes the "✕" that takes it back. In Europe the turn is
-  // a wait, so the control is an hourglass; in Africa it passes the turn on, an arrow (prompt 20).
+  // The current seat's turn controls at its rail: a prompt while a panel of the seat's asks something, otherwise
+  // the control that ends the turn. An early end asks for confirmation in its own place (PROMPTS.md, prompt 17;
+  // docs/tabletop-ux.md: consequential actions confirm): the arrow takes a check mark and the "✕" to its left takes
+  // it back. In Europe the turn is played in the seat's panel at the edge (prompt 105: the row of cards, the ship
+  // and the hourglass), so the rail offers only the undo.
   import type { Phase } from '$lib/game/state';
 
   interface Props {
     seat: string;
     phase: Phase;
     onend: () => void;
-    /** Offered in Europe: opens the port chooser on the board. */
-    onsail?: (() => void) | null;
-    /** The chooser is open: the ship carries the check mark, the hourglass's place holds the "✕". */
-    sailing?: boolean;
-    /** A port has been tapped on the board, so the check mark books passage there. */
-    portChosen?: boolean;
-    onbook?: () => void;
-    onstay?: () => void;
     /** Offered while the last action of the turn can still be taken back (no dice rolled, no card drawn). */
     onundo?: (() => void) | null;
     /**
@@ -26,24 +18,18 @@
      * the confirmation an early end asks for.
      */
     done?: boolean;
-    /** The seat is in Europe, where the turn is a wait: the hourglass, whether or not a passage can be booked. */
-    waiting?: boolean;
+    /** The seat is in Europe (prompt 105): to sail or to wait is asked in its panel at the edge, so the rail offers neither. */
+    europe?: boolean;
   }
-  let { seat, phase, onend, onsail = null, sailing = false, portChosen = false, onbook, onstay, onundo = null, done = false, waiting = false }: Props = $props();
+  let { seat, phase, onend, onundo = null, done = false, europe = false }: Props = $props();
   let confirming = $state(false);
   $effect(() => {
-    if (phase !== 'act' || sailing) confirming = false;
+    if (phase !== 'act') confirming = false;
   });
 </script>
 
-{#snippet hourglass()}
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12" /><path d="M6 21h12" /><path d="M7.5 3c0 5 4.5 6.5 4.5 9s-4.5 4-4.5 9" /><path d="M16.5 3c0 5-4.5 6.5-4.5 9s4.5 4 4.5 9" /><path d="M9.5 18.5h5" /></svg>
-{/snippet}
 {#snippet next()}
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h12" /><path d="M12 6l6 6-6 6" /><path d="M20 5v14" /></svg>
-{/snippet}
-{#snippet ship()}
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18l-2 4H5z" /><path d="M12 3v14" /><path d="M12 3c4 2 6 5 6 9H12" /><path d="M12 6c-3 1-5 3-5 6h5" /></svg>
 {/snippet}
 {#snippet check()}
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
@@ -53,7 +39,7 @@
 {/snippet}
 
 <span class="controls" data-testid="turn-controls-{seat}" data-phase={phase}>
-  {#if onundo && !confirming && !sailing}
+  {#if onundo && !confirming}
     <button class="undo" data-testid="undo-{seat}" aria-label="Take back the last action" onclick={onundo}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h11a5 5 0 0 1 0 10h-3" /></svg>
     </button>
@@ -82,26 +68,19 @@
     <span class="prompt" data-testid="{phase}-prompt-{seat}" aria-label={phase === 'negotiate' ? 'The chief awaits gifts: negotiate on the panel' : 'Trade on the panel, then finish'}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" /><path d="M7 8l-4 4 4 4" /><path d="M17 8l4 4-4 4" /></svg>
     </span>
+  {:else if europe}
+    <!-- In Europe the turn is played in the seat's panel: its row of cards, the ship and the hourglass. -->
   {:else if confirming}
-    <!-- The "✕" to the left, where the ship stands in Europe; the hourglass keeps its place under the check mark. -->
+    <!-- The "✕" to the left; the arrow keeps its place under the check mark. -->
     <button class="cancel" data-testid="cancel-end-turn-{seat}" aria-label="Keep playing" onclick={() => (confirming = false)}>{@render cross()}</button>
-    <button class="confirm sure" data-testid="confirm-end-turn-{seat}" data-icon={waiting ? 'hourglass' : 'next'} aria-label="Confirm: end the turn" onclick={() => { confirming = false; onend(); }}>
-      {#if waiting}{@render hourglass()}{:else}{@render next()}{/if}<span class="tick" aria-hidden="true">✓</span>
+    <button class="confirm sure" data-testid="confirm-end-turn-{seat}" data-icon="next" aria-label="Confirm: end the turn" onclick={() => { confirming = false; onend(); }}>
+      {@render next()}<span class="tick" aria-hidden="true">✓</span>
     </button>
-  {:else if sailing}
-    <!-- The ship keeps its place under the check mark; the "✕" takes the hourglass's, to the right. -->
-    <button class="confirm" class:sure={portChosen} data-testid="confirm-sail-{seat}" aria-disabled={!portChosen} aria-label={portChosen ? 'Confirm: sail to the chosen port' : 'Choose a port of entry on the map, then confirm here'} onclick={() => portChosen && onbook?.()}>
-      {@render ship()}<span class="tick" aria-hidden="true">✓</span>
-    </button>
-    <button class="cancel" data-testid="cancel-sail-{seat}" aria-label="Stay in Europe" onclick={onstay}>{@render cross()}</button>
   {:else if done}
     <!-- Nothing more to do: a check mark ends the turn at once (prompt 46). -->
     <button class="end done" data-testid="end-turn-{seat}" data-icon="check" aria-label="Nothing more to do: end the turn" onclick={onend}>{@render check()}</button>
   {:else}
-    {#if onsail}
-      <button class="sail" data-testid="sail-{seat}" aria-label="Sail to Africa" onclick={onsail}>{@render ship()}</button>
-    {/if}
-    <button class="end" data-testid="end-turn-{seat}" data-icon={waiting ? 'hourglass' : 'next'} aria-label={waiting ? 'Wait: end the turn in Europe' : 'End the turn'} onclick={() => (confirming = true)}>{#if waiting}{@render hourglass()}{:else}{@render next()}{/if}</button>
+    <button class="end" data-testid="end-turn-{seat}" data-icon="next" aria-label="End the turn" onclick={() => (confirming = true)}>{@render next()}</button>
   {/if}
 </span>
 
@@ -135,12 +114,6 @@
   }
   .confirm.sure {
     background: var(--accent);
-  }
-  .confirm[aria-disabled='true'] {
-    cursor: default;
-  }
-  .confirm[aria-disabled='true'] .tick {
-    opacity: 0.35;
   }
   .tick {
     position: absolute;

@@ -51,7 +51,6 @@ test.describe('031 - Reload and undo', () => {
     await expect(page.getByTestId('undo-bottom-1')).toHaveCount(0); // the start rolled dice and dealt cards
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await expect(page.getByTestId('at-sea-bottom-1')).toBeVisible();
     await page.getByTestId('undo-bottom-1').click();
 
@@ -71,7 +70,6 @@ test.describe('031 - Reload and undo', () => {
 
     await page.getByTestId('sail-bottom-1').click();
     await page.getByTestId('choose-port-mombasa').click();
-    await page.getByTestId('confirm-sail-bottom-1').click();
     await passTurn(page);
     await passTurn(page); // round 2: bottom-1 lands and is skipped
     await passTurn(page);
