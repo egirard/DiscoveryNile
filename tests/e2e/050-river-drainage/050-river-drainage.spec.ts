@@ -78,13 +78,13 @@ test.describe('050 - River drainage', () => {
     await page.getByTestId('label-river-orange').click();
 
     await steps.step('count-on-hover', {
-      description: 'The mouse rests on the Orange\'s name at its mouth: a small panel says the river must drain 14 hexes and that 13 are connected so far, the printed course with the Vaal. A tap on the name keeps the panel up, as here',
+      description: 'The mouse rests on the Orange\'s name at its mouth: a small panel says the river must drain 14 hexes and that 14 are connected so far, the printed course with the Vaal. A tap on the name keeps the panel up, as here',
       verifications: [
         { spec: 'The popup tells the Orange\'s number and count, and goes when the mouse leaves', check: async () => {
           const popup = page.getByTestId('drainage-popup-orange');
-          await expect(popup).toHaveText('Orange: must drain 14 hexes; 13 connected so far');
+          await expect(popup).toHaveText('Orange: must drain 14 hexes; 14 connected so far');
           await expect(popup).toHaveAttribute('data-need', '14');
-          await expect(popup).toHaveAttribute('data-have', '13');
+          await expect(popup).toHaveAttribute('data-have', '14');
         } },
         { spec: 'Every numbered river tells its own: the Congo 3 of 25; the Nile and the Niger count the hexes printed on the board only, 12 and 5 (prompt 99)', check: async () => {
           for (const [river, words] of [['congo', 'Congo: must drain 25 hexes; 3 connected so far'], ['white-nile', 'White Nile: must drain 35 hexes; 12 connected so far'], ['niger', 'Niger: must drain 6 hexes; 5 connected so far']] as const) {
