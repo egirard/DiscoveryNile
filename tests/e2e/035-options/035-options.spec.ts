@@ -162,12 +162,26 @@ test.describe('035 - Options', () => {
     await page.getByTestId('end-game-yes').click();
 
     await steps.step('ended-by-agreement', {
-      description: 'Confirmed, the game ends as by agreement: everyone retires, those in Europe publishing first, and the standings appear in the middle of the table',
+      description: 'Confirmed, the game is over and the table is cleared at once (prompt 115): the screen a new table opens on, every seat empty and the board as printed, with no standings to tap past',
       verifications: [
-        { spec: 'The game ended by consensus in round 1 and the options closed', check: async () => {
-          await expect(page.getByTestId('game-over')).toHaveAttribute('data-reason', 'consensus');
-          expect((await state(page)).ended).toMatchObject({ round: 1, reason: 'consensus' });
+        { spec: 'The options closed and no standings are shown', check: async () => {
           await expect(page.getByTestId('options-panel')).toHaveCount(0);
+          await expect(page.getByTestId('game-over')).toHaveCount(0);
+        } },
+        { spec: 'No game is running, no seat is taken, no explorer is left and no hex is mapped; the game that ended is counted', check: async () => {
+          const s = await state(page);
+          expect(s.turn).toBeNull();
+          expect(s.ended).toBeNull();
+          expect(s.seats.every((seat) => seat.uid === null)).toBe(true);
+          expect(s.explorers).toEqual([]);
+          expect(s.map).toEqual({});
+          expect(s.games).toBe(1);
+          expect(s.diagnostics).toEqual([]);
+        } },
+        { spec: 'Every seat offers to be taken again and no explorer stands on the board', check: async () => {
+          await expect(page.locator('[data-testid^="seat-join-"]')).toHaveCount((await state(page)).seats.length);
+          await expect(page.locator('[data-testid^="explorer-token-"]')).toHaveCount(0);
+          await expect(page.locator('[data-testid^="board-token-"]')).toHaveCount(0);
         } }
       ]
     });

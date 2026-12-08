@@ -94,7 +94,7 @@
   {#if running}
     <section class="end" data-testid="options-end">
       {#if confirming}
-        <p class="note">All players agree? Everyone retires, those in Europe publishing first, and the most points win.</p>
+        <p class="note">All players agree? The game is over and the table is cleared: every seat empty, everything explored lost.</p>
         <div class="row">
           <button class="confirm" data-testid="end-game-yes" aria-label="Confirm: end the game by agreement" onclick={() => { confirming = false; onend(); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>

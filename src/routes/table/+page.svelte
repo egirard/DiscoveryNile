@@ -910,7 +910,10 @@
   async function endByAgreement() {
     const seat = gameState.turn?.current ?? gameState.seats.find((s) => s.uid)?.id;
     options = null;
+    // Ended from the options, the table is cleared at once (prompt 115): no standings to tap past, the seats empty
+    // and the board as printed, the screen a new table opens on. A game that ends by its rules still shows its standings.
     await game?.append('game/ended', { seat });
+    await game?.append('game/continued', {});
   }
   // The rest of a seat's log, opened in the rail's log box from the "+" at the end of its latest line (prompt 35).
   let logOpenSeat = $state<string | null>(null);
