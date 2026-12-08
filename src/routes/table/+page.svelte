@@ -43,7 +43,7 @@
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
   import RollBox from '$features/dice/RollBox.svelte';
-  import { answeredColumn, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, type Boxed } from '$features/dice/roll-box';
+  import { answeredColumn, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
   import DisasterCard from '$features/disasters/DisasterCard.svelte';
   import { situationOf } from '$features/disasters/draw';
   import { applies as disasterApplies } from '$features/disasters/resolve';
@@ -496,6 +496,9 @@
   // `?roll-box=<ms>` sets the time (`hold` keeps the columns until a `roll-box:next` event on the window), else the
   // build's (`VITE_ROLL_BOX_MS=0` in the E2E build: an answered column goes at once), else four seconds.
   const ROLL_BOX = timing(typeof location === 'undefined' ? '' : location.search, 'roll-box', import.meta.env.VITE_ROLL_BOX_MS, ROLL_BOX_MS);
+  // An answer that leads to another ask slides aside and the next ask fades into its place a second later (prompt
+  // 114): `?roll-box-slide=<ms>` (`hold`, moved on by `roll-box-slide:next`), else `VITE_ROLL_BOX_SLIDE_MS` (0 in the E2E build: no sliding).
+  const ROLL_SLIDE = timing(typeof location === 'undefined' ? '' : location.search, 'roll-box-slide', import.meta.env.VITE_ROLL_BOX_SLIDE_MS, ROLL_SLIDE_MS);
   let answeredBoxes = $state<(Boxed & { expired: boolean })[]>([]);
   function keepAnswered(boxes: Boxed[]) {
     if (boxes.length === 0) return;
@@ -1226,7 +1229,7 @@
   {/if}
 
   {#if rollBox && rollBoxSeat}
-    <RollBox hex={rollBox.hex} seat={rollBox.seat} columns={rollBox.columns} rotation={rotationFor(rollBoxSeat.edge)} {viewport} seatAt={rollBoxSeat.edge === 'bottom' ? positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'top' ? 1 - positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} />
+    <RollBox hex={rollBox.hex} seat={rollBox.seat} columns={rollBox.columns} rotation={rotationFor(rollBoxSeat.edge)} {viewport} seatAt={rollBoxSeat.edge === 'bottom' ? positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'top' ? 1 - positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} slide={ROLL_SLIDE} />
   {/if}
 
   {#if outfitting}

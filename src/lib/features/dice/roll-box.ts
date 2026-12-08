@@ -14,6 +14,8 @@ import type { HexId } from '$features/map/hex';
 
 /** How long a column stays once its dice are in. */
 export const ROLL_BOX_MS = 4000;
+/** How long the place an answered column slid out of stays blank before the next ask fades in there (prompt 114). */
+export const ROLL_SLIDE_MS = 1000;
 
 /** The asks of the terrain table and of its second die (generate.ts). */
 export const TABLE_ASK = 'Terrain in the new hex: Roll a D6';

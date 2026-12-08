@@ -4,7 +4,12 @@
   // die in, its row is marked and the others stand back. A throw of several dice says how they are reckoned, and
   // once thrown shows the dice and what they came to. It is only read, never tapped, and stands on the side of its
   // hex away from its player's panels, kept inside the screen.
-  import { tick } from 'svelte';
+  //
+  // The ask now standing has the column nearest the hex, its title the plainest thing in the box (prompt 114). When
+  // its dice lead to another ask, the column stays where it is for a moment with the dice and what they meant, then
+  // slides to the side away from the hex, leaving its place blank; about a second later the next ask fades in there
+  // and the title of the one before fades back, no longer the ask.
+  import { onMount, tick, untrack } from 'svelte';
   import type { BoxColumn } from './roll-box';
 
   interface Rect { x: number; y: number; w: number; h: number }
@@ -19,8 +24,74 @@
     seatAt: number;
     /** Where the box and its hex stand on the page, for the panels to stand clear of them; null when it goes. */
     onplace?: (rect: Rect | null) => void;
+    /** How long the place an answered column slid out of stays blank before the next ask fades in there; 0 for no sliding at all, `hold` for a scenario to move it on (`roll-box-slide:next` on the window). */
+    slide?: { ms: number; hold: boolean };
   }
-  let { hex, seat, columns, rotation, viewport, seatAt, onplace }: Props = $props();
+  let { hex, seat, columns, rotation, viewport, seatAt, onplace, slide = { ms: 0, hold: false } }: Props = $props();
+  // The answer in its place, then slid aside with its place blank, then the next ask in: `shown`, `slid`, `settled`.
+  let stage = $state<'settled' | 'shown' | 'slid'>('settled');
+  let shift = $state(0);
+  let gliding = $state(false);
+  let box = $state<HTMLElement | null>(null);
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const liveKey = $derived(columns.at(-1)?.rolled === null ? columns.at(-1)!.key : null);
+  const staged = $derived(slide.ms > 0 || slide.hold);
+  let lastLive: string | null | undefined;
+  const after = (ms: number, then: () => void) => {
+    if (timer) clearTimeout(timer);
+    timer = slide.hold ? null : setTimeout(then, ms);
+  };
+  async function slideAside() {
+    stage = 'slid';
+    await tick();
+    // The columns answered start where they stood and glide out by the width of the place left blank.
+    const blank = box?.querySelector<HTMLElement>('.column.blank');
+    if (box && blank) {
+      const d = blank.offsetWidth + (parseFloat(getComputedStyle(box).columnGap) || 0);
+      gliding = false;
+      shift = nearLeft ? -d : d;
+      await tick();
+      void box.offsetWidth;
+      gliding = true;
+      shift = 0;
+    }
+    after(slide.ms, () => (stage = 'settled'));
+  }
+  function advance() {
+    if (stage === 'shown') void slideAside();
+    else if (stage === 'slid') stage = 'settled';
+  }
+  let wasLive: string | null = null;
+  let stagedFor: string | null = null;
+  $effect(() => {
+    const key = liveKey;
+    // The answer to the ask before reaches the box just after the next ask does: it is known by that ask's key.
+    const before = columns.at(-2)?.key ?? null;
+    untrack(() => {
+      if (key !== lastLive) {
+        wasLive = lastLive ?? null;
+        lastLive = key;
+        stagedFor = null;
+        if (timer) clearTimeout(timer);
+        shift = 0;
+        stage = 'settled';
+      }
+      // A box only just opened shows its ask at once; so does an ask with nothing just answered beside it.
+      if (!key || !staged || stagedFor === key || wasLive === null || before !== wasLive) return;
+      stagedFor = key;
+      stage = 'shown';
+      after(slide.ms * 0.7, () => void slideAside());
+    });
+  });
+  onMount(() => {
+    addEventListener('roll-box-slide:next', advance);
+    return () => {
+      removeEventListener('roll-box-slide:next', advance);
+      if (timer) clearTimeout(timer);
+    };
+  });
+  // The next ask is not in the box until the answer before it has been read in its place.
+  const visible = $derived(stage === 'shown' ? columns.slice(0, -1) : columns);
   let w = $state(0);
   let h = $state(0);
   let at = $state<Rect | null>(null);
@@ -50,12 +121,16 @@
     // The panels stand clear of the box and of its hex together, so the hex is never hidden as the box opens.
     const left = Math.min(x - bw / 2, at.x);
     const top = Math.min(y - bh / 2, at.y);
-    return { x, y, rect: { x: left, y: top, w: Math.max(x + bw / 2, at.x + at.w) - left, h: Math.max(y + bh / 2, at.y + at.h) - top } };
+    return { x, y, side: x >= cx ? 1 : -1, rect: { x: left, y: top, w: Math.max(x + bw / 2, at.x + at.w) - left, h: Math.max(y + bh / 2, at.y + at.h) - top } };
   });
   $effect(() => {
     onplace?.(place?.rect ?? null);
   });
   $effect(() => () => onplace?.(null));
+  // The ask's column is the one nearest the hex, at the box's left or right as the player reads it.
+  const nearLeft = $derived((place?.side ?? 1) * Math.round(Math.cos((rotation * Math.PI) / 180)) >= 0);
+  /** A column answered whose ask is no longer the one in hand: all but the last, and the last once the next ask is in. */
+  const past = (i: number) => visible[i].rolled !== null && (i < visible.length - 1 ? visible[i + 1].rolled !== null || stage === 'settled' : false);
   const chosen = (c: BoxColumn, face: number) => c.rows !== null && c.rolled !== null && c.rolled[0] === face;
 </script>
 
@@ -65,16 +140,33 @@
   data-testid="roll-box"
   data-hex={hex}
   data-seat={seat}
-  data-columns={columns.length}
+  data-columns={visible.length}
+  data-stage={stage}
+  data-near={nearLeft ? 'left' : 'right'}
+  class:near-left={nearLeft}
+  class:still={!staged}
+  bind:this={box}
   role="status"
   aria-label="What the dice are rolled for in the hex"
   bind:offsetWidth={w}
   bind:offsetHeight={h}
   style="left:{place?.x ?? 0}px; top:{place?.y ?? 0}px; --rotation:{rotation}deg"
 >
-  {#each columns as c, i (c.key)}
-    <div class="column" data-testid="roll-box-col-{i}" data-ask={c.heading} data-rolled={c.rolled?.join(',') ?? ''} data-live={c.rolled === null}>
-      <p class="heading" data-testid="roll-box-heading-{i}">{c.heading}</p>
+  {#each visible as c, i (c.key)}
+    <div
+      class="column"
+      class:blank={c.rolled === null && stage === 'slid'}
+      class:aside={c.rolled !== null}
+      class:gliding
+      data-testid="roll-box-col-{i}"
+      data-ask={c.heading}
+      data-rolled={c.rolled?.join(',') ?? ''}
+      data-live={c.rolled === null}
+      data-blank={c.rolled === null && stage === 'slid'}
+      data-past={past(i)}
+      style={c.rolled !== null && shift ? `transform: translateX(${shift}px)` : undefined}
+    >
+      <p class="heading" class:past={past(i)} data-testid="roll-box-heading-{i}">{c.heading}</p>
       {#if c.hint}<p class="hint" data-testid="roll-box-hint-{i}">{c.hint}</p>{/if}
       {#if c.rows}
         <ol>
@@ -119,16 +211,43 @@
   .roll-box.placed {
     visibility: visible;
   }
+  .roll-box.near-left {
+    flex-direction: row-reverse;
+  }
   .heading {
     margin: 0 0 calc(var(--gap) * 0.4);
-    font-size: calc(var(--target) * 0.22);
+    font-size: calc(var(--target) * 0.3);
+    line-height: 1.15;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    opacity: 0.8;
+    letter-spacing: 0.04em;
+    transition: opacity 400ms ease;
+  }
+  .heading.past {
+    opacity: 0.45;
   }
   .column {
     max-width: calc(var(--target) * 6.5);
+    transition: opacity 400ms ease;
+  }
+  .column.blank {
+    opacity: 0;
+    transition: none;
+  }
+  .column.aside.gliding {
+    transition: transform 450ms ease;
+  }
+  /* No staging (the scenarios' build): nothing fades either. */
+  .roll-box.still .heading,
+  .roll-box.still .column {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .heading,
+    .column,
+    .column.aside.gliding {
+      transition: none;
+    }
   }
   .hint {
     margin: 0 0 calc(var(--gap) * 0.4);
