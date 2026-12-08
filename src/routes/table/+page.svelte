@@ -664,6 +664,15 @@
     if (flights.some((x) => x.seat === f.seat)) return;
     const earlier = waitingCards.find((w) => w.seat === f.seat);
     waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0) }];
+    // A new game is a new table (prompt 116): nothing of the game before is left lying on it, neither a card dealt
+    // or still in flight, nor the last result beside a hex, nor one read at an edge.
+    if (before.gameId !== now.gameId || before.games !== now.games) {
+      flights = [];
+      waitingCards = [];
+      dealt = [];
+      answeredBoxes = [];
+      lingering = null;
+    }
   }
   let lastSeen: GameState | null = null;
   $effect(() => {
