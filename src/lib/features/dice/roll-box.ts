@@ -3,7 +3,8 @@
 // ask's words, what the player wants to roll, and for a single die the faces 1 to 6 with what each would mean (the
 // lost check, the terrain table, what the jungle hides, the cataract, whether they attack). The dice in, the column
 // keeps them: the row thrown is marked, or the dice and their sum are written out, for up to four seconds, while
-// the next ask opens its own column beside it. The direction dice are not in the box: the board plays those out.
+// the next ask opens its own column beside it. The direction dice have their columns too (prompt 116), beside the
+// numbers the board lays around the hex, and the last result stays, dimmed, until the next takes its place.
 // Every ask of a turn thrown in a hex has its column (prompt 114): the hunt, the sick, a card's dice with the rest.
 // This module is the pure part: the column an ask opens, and the column a change of the game answered.
 import type { GameState, RollRecord } from '$lib/game/state';
@@ -28,6 +29,8 @@ export interface BoxRow {
   note?: string;
   /** Another die follows this face. */
   again?: true;
+  /** The face is not a result: nothing lies that way, and the die is thrown again or the try is lost (prompt 116). */
+  invalid?: true;
 }
 export interface BoxColumn {
   key: string;
@@ -42,6 +45,8 @@ export interface BoxColumn {
   rolled: number[] | null;
   /** What they meant: "3 × 4 × 2 + 100 = 124 => 12,400 ft: not recorded". */
   result: string | null;
+  /** No longer the news: the column is kept, dimmed, until the next result takes its place (prompt 116). */
+  dim?: boolean;
 }
 export interface Boxed {
   hex: HexId;
@@ -53,6 +58,19 @@ const asked = (prompt: string): string => prompt.split(' (already')[0];
 const terrainRow = (r: TableRow): BoxRow => ({ face: r.face, text: capital(terrainName(r.terrain)), ...(r.note ? { note: r.note } : {}), ...(r.again ? { again: true as const } : {}) });
 /** A face's meaning as a row reads it: the verdict, without the sum that led to it. */
 const verdict = (result: string): string => (result.includes('=>') ? result.slice(result.lastIndexOf('=>') + 2) : result).trim();
+/** A direction die's face that is no result: an empty neighbour to copy, or no way there for the river. */
+const noResult = (face: string): boolean => /is empty|Nothing in direction|Not in direction|is mapped land/.test(face);
+/** A direction face as a row reads it: "Jungle", "Nothing to copy", "Direction 3", "Nothing in direction 3: the river rises here". */
+function directionRow(face: string, i: number): BoxRow {
+  const copied = /^contains (.+)\.$/.exec(face);
+  const text = copied ? capital(copied[1]) : /^is empty/.test(face) ? 'Nothing to copy' : verdict(face).replace(/\. Roll a D6 again\.$/, '');
+  return { face: i + 1, text, ...(noResult(face) ? { invalid: true as const } : {}), ...(/Roll a D6 again/.test(face) ? { again: true as const } : {}) };
+}
+/** The faces of the direction die now asked for that are no result (prompt 116): struck through on the board's numbers. */
+export function invalidDirections(held: GameState['awaiting']): number[] {
+  if (!held || !directionAsked(held) || !held.faces) return [];
+  return held.faces.flatMap((f, i) => (noResult(f) ? [i + 1] : []));
+}
 export const isTableAsk = (heading: string): boolean => heading === TABLE_ASK;
 export const isMixedAsk = (heading: string): boolean => MIXED_ASKS.includes(heading);
 
@@ -70,11 +88,11 @@ function hexOf(state: GameState): HexId | null {
   return at && 'hex' in at ? (at.hex as HexId) : null;
 }
 
-/** The column the ask now standing opens, with the hex it stands beside; null for a direction die, which the board plays out, or dice thrown in no hex. */
+/** The column the ask now standing opens, with the hex it stands beside; null for dice thrown in no hex. A direction die has its column too (prompt 116), what lies each way. */
 export function pendingColumn(state: GameState): Boxed | null {
   const held = state.awaiting;
   const hex = hexOf(state);
-  if (!held || !hex || directionAsked(held)) return null;
+  if (!held || !hex) return null;
   const words = asked(held.prompt);
   const cut = words.indexOf('; ');
   const heading = cut < 0 ? words : words.slice(0, cut);
@@ -82,7 +100,7 @@ export function pendingColumn(state: GameState): Boxed | null {
   let rows: BoxRow[] | null = null;
   if (held.count === 1) {
     if (isTableAsk(heading)) rows = randomRows(hex, terrainLookup(state.map)).map(terrainRow);
-    else if (held.faces) rows = held.faces.map((f, i) => ({ face: i + 1, text: verdict(f) }));
+    else if (held.faces) rows = directionAsked(held) ? held.faces.map(directionRow) : held.faces.map((f, i) => ({ face: i + 1, text: verdict(f) }));
   }
   // The table's small print is its rows.
   return { hex, seat: held.seat, column: { key: `${held.event.id}:${held.rolled.length}`, heading, hint: isTableAsk(heading) ? null : hint, rows, count: held.count, rolled: null, result: null } };

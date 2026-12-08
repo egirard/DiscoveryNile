@@ -43,7 +43,7 @@
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
   import RollBox from '$features/dice/RollBox.svelte';
-  import { answeredColumn, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
+  import { answeredColumn, invalidDirections, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
   import DisasterCard from '$features/disasters/DisasterCard.svelte';
   import { situationOf } from '$features/disasters/draw';
   import { applies as disasterApplies } from '$features/disasters/resolve';
@@ -470,7 +470,7 @@
     if (reveal) return reveal.phase === 'digit' || reveal.phase === 'hex' ? { hex: reveal.step.hex, rolled: reveal.step.direction as number, leaving: reveal.phase === 'hex', ms: reveal.ms } : null;
     if (revealQueue.length) return null;
     const asked = directionAsked(gameState.awaiting);
-    return asked ? { hex: asked.hex, rolled: null, leaving: false, ms: 0 } : null;
+    return asked ? { hex: asked.hex, rolled: null, leaving: false, ms: 0, invalid: invalidDirections(gameState.awaiting) } : null;
   });
   /** Where those numbers lie on the page, for the dice panel to stand clear of them. */
   let aroundRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
@@ -500,33 +500,26 @@
   // 114): `?roll-box-slide=<ms>` (`hold`, moved on by `roll-box-slide:next`), else `VITE_ROLL_BOX_SLIDE_MS` (0 in the E2E build: no sliding).
   const ROLL_SLIDE = timing(typeof location === 'undefined' ? '' : location.search, 'roll-box-slide', import.meta.env.VITE_ROLL_BOX_SLIDE_MS, ROLL_SLIDE_MS);
   let answeredBoxes = $state<(Boxed & { expired: boolean })[]>([]);
+  // With no time to stay (the scenarios' build) a column is spent at once: only the terrain table, kept for its second die, outlives its throw.
+  const BOX_SPENT = ROLL_BOX.ms === 0 && !ROLL_BOX.hold;
+  // The last result stays, dimmed after its four seconds, until the next result takes its place (prompt 116).
   function keepAnswered(boxes: Boxed[]) {
     if (boxes.length === 0) return;
     const keys = boxes.map((b) => b.column.key);
-    // With no time to stay (the scenarios' build) a column is spent at once: only the terrain table, kept for its second die, outlives its throw.
-    const spent = ROLL_BOX.ms === 0 && !ROLL_BOX.hold;
-    answeredBoxes = [...answeredBoxes.filter((a) => a.hex === boxes[0].hex && !keys.includes(a.column.key)), ...boxes.map((b) => ({ ...b, expired: spent }))];
-    if (!ROLL_BOX.hold && !spent) setTimeout(() => (answeredBoxes = answeredBoxes.map((a) => (keys.includes(a.column.key) ? { ...a, expired: true } : a))), ROLL_BOX.ms);
+    answeredBoxes = boxes.map((b) => ({ ...b, expired: BOX_SPENT }));
+    if (!ROLL_BOX.hold && !BOX_SPENT) setTimeout(() => (answeredBoxes = answeredBoxes.map((a) => (keys.includes(a.column.key) ? { ...a, expired: true } : a))), ROLL_BOX.ms);
   }
   const liveBox = $derived(pendingColumn(gameState));
+  /** A column answered that is no longer shown: spent at once in the scenarios' build, but for the terrain table while its second die is asked. */
+  const goneBox = (a: { expired: boolean; column: { heading: string } }, live: Boxed | null) => BOX_SPENT && a.expired && !(isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading));
   const rollBox = $derived.by(() => {
-    // Not while a direction is asked for or played out: the board is numbered around the hex then.
-    if (reveal || revealQueue.length || around) return null;
     const live = liveBox;
-    // Its time up, a column goes, but the terrain table waits for the die that may change what it gave.
-    const kept = answeredBoxes.filter((a) => (!live || a.hex === live.hex) && (!a.expired || (isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading))));
+    const kept = answeredBoxes.filter((a) => (!live || a.hex === live.hex) && !goneBox(a, live));
     const at = live ?? kept[0];
-    return at ? { hex: at.hex, seat: at.seat, columns: [...kept.slice(-2).map((a) => a.column), ...(live ? [live.column] : [])] } : null; // the two last answered at most, and the ask
+    return at ? { hex: at.hex, seat: at.seat, columns: [...kept.map((a) => ({ ...a.column, dim: a.expired && !BOX_SPENT })), ...(live ? [live.column] : [])] } : null;
   });
   const rollBoxSeat = $derived(rollBox ? (seats.find((s) => s.id === rollBox.seat) ?? null) : null);
   let tableRect = $state<{ x: number; y: number; w: number; h: number } | null>(null);
-  // Columns whose time is up are dropped once nothing keeps them.
-  $effect(() => {
-    const live = liveBox;
-    if (answeredBoxes.some((a) => a.expired && !(isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading)))) {
-      answeredBoxes = answeredBoxes.filter((a) => !a.expired || (isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading)));
-    }
-  });
   /** The direction just rolled found nothing and another die is asked: said in the dice panel once the red glow has faded. */
   const emptyNote = $derived.by(() => {
     if (reveal || revealQueue.length) return null;
@@ -664,6 +657,13 @@
     if (flights.some((x) => x.seat === f.seat)) return;
     const earlier = waitingCards.find((w) => w.seat === f.seat);
     waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0) }];
+  }
+  let lastSeen: GameState | null = null;
+  $effect(() => {
+    const now = gameState;
+    const before = lastSeen;
+    lastSeen = now;
+    if (!before || before === now) return;
     // A new game is a new table (prompt 116): nothing of the game before is left lying on it, neither a card dealt
     // or still in flight, nor the last result beside a hex, nor one read at an edge.
     if (before.gameId !== now.gameId || before.games !== now.games) {
@@ -673,13 +673,6 @@
       answeredBoxes = [];
       lingering = null;
     }
-  }
-  let lastSeen: GameState | null = null;
-  $effect(() => {
-    const now = gameState;
-    const before = lastSeen;
-    lastSeen = now;
-    if (!before || before === now) return;
     // A game loaded again (the page reloaded, prompt 101) is shown as it stands: nothing that happened before the
     // table looked is played out again, neither the cards drawn nor the directions rolled.
     if (before.gameId === now.gameId) {
@@ -1046,7 +1039,7 @@
     // A scenario holding the terrain's reveal (`?terrain-reveal=hold`) steps it on with this event.
     const onRevealNext = () => nextReveal();
     // A scenario holding the box's answered columns (`?roll-box=hold`) lets their four seconds pass with this event.
-    const onBoxNext = () => (answeredBoxes = answeredBoxes.map((a) => ({ ...a, expired: true })));
+    const onBoxNext = () => (answeredBoxes = []);
     addEventListener('roll-box:next', onBoxNext);
     addEventListener('terrain-reveal:next', onRevealNext);
     // A scenario holding the cards dealt face down in Europe (`?card-flip=hold`) lets their two seconds pass with this event.

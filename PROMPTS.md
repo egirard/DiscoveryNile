@@ -733,3 +733,21 @@ I like the square presenting the next roll's meaning as a UX primitive.  Let's d
 the "end game" should result in the initial screen without any players active or any hexes mapped.
 
 `Outcome: "End this game", confirmed in the options, now ends the game and clears the table at once: no standings to tap past, every seat empty, no explorer, the board as printed. Before, it showed the standings and the table was cleared only by the button under them. A game that ends by its rules (the round limit) still shows its standings. Scenario 035 (G-221).`
+
+## 116. 2026-12-08
+
+new game left a card sitting in one of the positions.... when tapped it flipped and disappeared; the Orange river ends in the mountain hex west of lourenco Marques; terrain to copy should show up in a box; the "last event" box should remain in a dimmed state and only disappear when the next result takes its place; which way does the river flow should be in a box; target cells that are not valid results should show with a symbol through them;
+
+`Outcome: six things. (1) A new game clears the cards of the old one from the table's screen (in flight, waiting face down, dealt into a row): scenario 056, G-223. (2) The Orange's printed course is one hex longer, to c17r31, the mountain hex west of Lourenço Marques; every screenshot regenerated (G-222). (3) and (5) The direction dice (the neighbour to copy, a river's direction) have their columns in the box, what lies each way; the box stands beyond the numbered hexes (G-224). (4) Read as the last answered column of the box: it is dimmed after four seconds and stays until the next result takes its place (G-225). (6) The ways that are no result are struck through in the column and their numbers on the board carry a red bar (scenarios 045, 050, 053).`
+
+## 117. 2026-12-08
+
+terrain in the new hex does not need a table of results - simply add text for "roll for direction to copy"; why would leaving a lake cause a river to appear in that direction?
+
+`Outcome: the first half was withdrawn by prompt 118 before it was begun: the listing stays. The question answered: leaving the lake did not cause it. The ask was "Where does the river flow on?", asked only when a river flows into the new hex, here under the Drainage Basin Rule: a lake (or swamp) with a river known to flow in and none out, and one to six unexplored hexes beside it, sends its river on through whichever of them is mapped. The ask now says so: "the lake in direction 3 has a river in and none out, so it runs on through here; water or unexplored country that way, else roll again" (rivers.ts).`
+
+## 118. 2026-12-08
+
+actually, I'm okay with the terrain listing... please put it back
+
+`Outcome: nothing to put back: the listing for the neighbour to copy had not been taken out, and stays as built for prompt 116.`

@@ -129,6 +129,17 @@ test.describe('050 - River drainage', () => {
     await steps.step('may-not-end-so-it-branches', {
       description: 'c22r20 is veldt, and the Rufiji is printed flowing out of it into c23r20. The river drains 3 hexes of its 10, so it may not rise here: the table says so and asks for a die for the first of two branches, the six ways numbered around the hex',
       verifications: [
+        { spec: 'The die has its column in the box beside the hex (prompt 116): what lies each way, and the ways that are no result are struck through there and barred on the board\'s numbers', check: async () => {
+          await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-ask', 'Where does the river come from? Roll a D6 for its first branch');
+          await expect(page.locator('[data-testid="roll-box-col-0"] li')).toHaveCount(6);
+          const invalid = await page.locator('[data-testid^="roll-row-0-"][data-invalid="true"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')!.split('-').pop()));
+          const barred = await page.locator('[data-testid^="around-"][data-valid="false"]').evaluateAll((ways) => ways.map((w) => w.getAttribute('data-direction')));
+          expect(invalid.length).toBeGreaterThan(0);
+          expect(invalid.length).toBeLessThan(6);
+          expect(barred).toEqual(invalid);
+          for (const d of barred) await expect(page.getByTestId(`way-bar-${d}`)).toBeVisible();
+          await expect(page.locator('[data-testid^="way-bar-"]')).toHaveCount(barred.length);
+        } },
         { spec: 'The ask is for the first branch and gives the count as its reason', check: async () => {
           const ask = page.getByTestId('dice-ask-bottom-1');
           await expect(ask).toContainText('Where does the river come from? Roll a D6 for its first branch');

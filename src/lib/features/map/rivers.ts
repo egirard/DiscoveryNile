@@ -214,10 +214,14 @@ export function resolveWater(rng: RngState, id: HexId, terrain: Terrain, know: K
       notes.push('nowhere for the river to go: a great salt lake');
       return { rng, result: { terrain: 'lake', river: null, oasis: false, peakFeet, rolls, notes } };
     }
+    // Why a river is here at all, when it comes out of water no river was drawn from (prompt 117): the Drainage
+    // Basin Rule carries a river on out of a lake or swamp that has one flowing in and none out.
+    const from = inflows.find((d) => nb(d)!.spills && nb(d)!.river?.out !== opposite(d));
+    const spilt = from ? `the ${terrainName(nb(from)!.terrain!)} in direction ${from} has a river in and none out, so it runs on through here; ` : '';
     let out: Direction | null = null;
     const passed: Direction[] = [];
     for (let i = 0; i < 12 && out === null; i++) {
-      const d = roll('where the river goes', { what: 'Where does the river flow on? Roll a D6', hint: 'water or unexplored country that way, else roll again', label: 'Flows on', result: ([x]) => (exits.includes(x as Direction) ? `=> Direction ${x}` : `=> Not in direction ${x}. Roll a D6 again.`) }) as Direction;
+      const d = roll('where the river goes', { what: 'Where does the river flow on? Roll a D6', hint: `${spilt}water or unexplored country that way, else roll again`, label: 'Flows on', result: ([x]) => (exits.includes(x as Direction) ? `=> Direction ${x}` : `=> Not in direction ${x}. Roll a D6 again.`) }) as Direction;
       if (exits.includes(d)) out = d;
       else passed.push(d);
     }

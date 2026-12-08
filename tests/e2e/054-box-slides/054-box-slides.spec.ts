@@ -108,6 +108,10 @@ test.describe('054 - The box makes room for the next ask', () => {
       await next(page);
       await next(page);
     }
+    // The directions' columns are let go, and the box moved on to the ask now standing.
+    await page.evaluate(() => window.dispatchEvent(new Event('roll-box:next')));
+    await slideNext(page);
+    await slideNext(page);
     await expect(page.getByTestId('roll-box-heading-0')).toHaveText('Terrain in the new hex: Roll a D6');
     await expect(page.getByTestId('roll-box')).toHaveAttribute('data-stage', 'settled');
     const hex = (await page.getByTestId('hex-c3r6').boundingBox())!;

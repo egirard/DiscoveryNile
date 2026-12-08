@@ -59,7 +59,7 @@ const CANOES = { canoes: 2, bearers: 14, askaris: 4, food: 60, gifts: 20 };
 /** Step the held reveal on to its next phase (`?terrain-reveal=hold`). */
 const next = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('terrain-reveal:next')));
 
-/** Let the answered columns' four seconds pass (`?roll-box=hold`). */
+/** Let the last result's column go (`?roll-box=hold`). */
 const boxNext = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('roll-box:next')));
 const apart = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) => a.x >= b.x + b.width || a.x + a.width <= b.x || a.y >= b.y + b.height || a.y + a.height <= b.y;
 const rowsOf = (page: Page, col: number) => page.locator(`[data-testid="roll-box-col-${col}"] li .what`).allTextContents().then((r) => r.map((t) => t.trim()));
@@ -68,7 +68,7 @@ test.describe('053 - The box beside the hex', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'The box beside the hex',
-      'While a step into a hex is held for dice, what the die is for stands on the board beside that hex, turned to the player (prompts 108, 112 and 113). A single die opens a column of its faces, 1 to 6, with what each would mean: the lost check, the terrain table when both directions found nothing to copy (with the notes that apply here, and a mark on the faces that roll again), the second die of a mixture, the cataract. A throw of several dice says how they are reckoned: the mountain\'s height, the waterfall, the natives. The dice in, the column keeps them, the row thrown marked or the dice and their reckoning written out, for up to four seconds (held here, and let go by the scenario), while the next ask opens its column beside it. The direction dice are not in the box: the board numbers the hexes around and plays them out, and meanwhile the ask at the player\'s edge is no longer faded away but stays to be read.'
+      'While a step into a hex is held for dice, what the die is for stands on the board beside that hex, turned to the player (prompts 108, 112 and 113). A single die opens a column of its faces, 1 to 6, with what each would mean: the lost check, the terrain table when both directions found nothing to copy (with the notes that apply here, and a mark on the faces that roll again), the second die of a mixture, the cataract. A throw of several dice says how they are reckoned: the mountain\'s height, the waterfall, the natives. The dice in, the column keeps them, the row thrown marked or the dice and their reckoning written out, until the next result takes its place (prompt 116: dimmed after four seconds at the table; here the scenario lets it go where a step shows an ask alone), while the next ask opens its column beside it. The direction dice have their columns too, what lies each way, the ways that are no result struck through and barred on the numbers the board lays around the hex; the box stands beyond those numbers. Meanwhile the ask at the player\'s edge is no longer faded away but stays to be read.'
     );
 
     // The setting of scenario 045 (seed 60, canoes up the Niger from Brass, physical dice): the blank hex c3r6 has blank
@@ -132,9 +132,11 @@ test.describe('053 - The box beside the hex', () => {
     await page.getByTestId('die-face-6-bottom-1').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('for the neighbour to copy');
     await expect(page.getByTestId('directions-around')).toBeVisible();
-    // A direction is asked for: the board numbers the hexes around, and the box stands down for them.
-    await expect(page.getByTestId('roll-box')).toHaveCount(0);
-    await boxNext(page); // the lost check's four seconds pass
+    // A direction is asked for: the board numbers the hexes around, and the die has its column too (prompt 116),
+    // beside the lost check's, which stays until the next result takes its place.
+    await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '2');
+    await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '6');
+    await expect(page.getByTestId('roll-box-heading-1')).toHaveText('Terrain in the new hex: Roll a D6 for the neighbour to copy');
 
     await page.getByTestId('die-face-2-bottom-1').click();
     await expect(page.getByTestId('compass-2')).toHaveAttribute('data-rolled', 'true');
@@ -164,11 +166,14 @@ test.describe('053 - The box beside the hex', () => {
     await expect(page.getByTestId('terrain-reveal')).toHaveCount(0);
     await page.getByTestId('die-face-1-bottom-1').click();
     await expect(page.getByTestId('compass-1')).toHaveAttribute('data-rolled', 'true');
-    await expect(page.getByTestId('roll-box')).toHaveCount(0); // not while the second direction is still shown
     await next(page);
     await next(page);
     await next(page);
-    await expect(page.getByTestId('roll-box')).toBeVisible();
+    await expect(page.getByTestId('roll-box-heading-1')).toHaveText('Terrain in the new hex: Roll a D6');
+    await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '2,1'); // the last result: both directions, told as one, were empty
+    await expect(page.getByTestId('roll-row-0-1')).toHaveAttribute('data-chosen', 'true');
+    await boxNext(page); // let go by the scenario, to show the table alone
+    await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '1');
 
     await steps.step('table', {
       description: 'Direction 1 is empty too, so the terrain is rolled on the table, and the table is the box\'s column: six faces and what each gives this hex. Jungle lies next to it, so a 1 gives veldt, not desert; mountain, swamp and jungle are marked as rolling again',
@@ -215,47 +220,61 @@ test.describe('053 - The box beside the hex', () => {
     });
 
     await page.getByTestId('die-face-4-bottom-1').click();
-    await expect(page.getByTestId('roll-row-1-4')).toHaveAttribute('data-chosen', 'true');
+    await expect(page.getByTestId('roll-row-0-4')).toHaveAttribute('data-chosen', 'true');
 
     await steps.step('height-asked', {
-      description: 'The second die is a 4: jungle with mountain, both rows thrown still marked. A mountain has a height, three dice multiplied: its column says how they are reckoned and what is recorded',
+      description: 'The second die is a 4: jungle with mountain. Its column takes the table\'s place as the last result, its row marked, and a mountain has a height, three dice multiplied: the new column says how they are reckoned and what is recorded',
       verifications: [
-        { spec: 'The two tables keep their marks, and a third column describes the height\'s throw', check: async () => {
-          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '3');
-          await expect(page.getByTestId('roll-row-0-2')).toHaveAttribute('data-chosen', 'true');
-          await expect(page.getByTestId('roll-box-col-1')).toHaveAttribute('data-rolled', '4');
-          await expect(page.getByTestId('roll-box-heading-2')).toHaveText("3D6 multiplied, plus 100, gives the mountain's height in hundreds of feet");
-          await expect(page.getByTestId('roll-box-hint-2')).toHaveText('over 15,000 ft is recorded');
-          await expect(page.locator('[data-testid="roll-box-col-2"] li')).toHaveCount(0);
+        { spec: 'The last result, the second die, keeps its mark beside the column that describes the height\'s throw; the table before it has gone', check: async () => {
+          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '2');
+          await expect(page.getByTestId('roll-box-heading-0')).toHaveText('Jungle too? Roll a D6');
+          await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '4');
+          await expect(page.getByTestId('roll-box-heading-1')).toHaveText("3D6 multiplied, plus 100, gives the mountain's height in hundreds of feet");
+          await expect(page.getByTestId('roll-box-hint-1')).toHaveText('over 15,000 ft is recorded');
+          await expect(page.locator('[data-testid="roll-box-col-1"] li')).toHaveCount(0);
         } }
       ]
     });
 
-    await boxNext(page); // the tables' four seconds pass
-    await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '1');
     for (const face of [2, 3, 4]) await page.getByTestId(`die-face-${face}-bottom-1`).click();
-    // The river\'s two branches are direction dice, numbered and played out on the board (each a 2 here).
-    for (let i = 0; i < 2; i++) {
-      await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Where does the river come from?');
-      await expect(page.getByTestId('roll-box')).toHaveCount(0);
-      await page.getByTestId('die-face-2-bottom-1').click();
-      await next(page);
-      await next(page);
-      await next(page);
-    }
-    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Any cataract? Roll a D6');
+    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Where does the river come from?');
     await expect(page.getByTestId('roll-box-col-1')).toBeVisible();
 
-    await steps.step('height-and-cataract', {
-      description: 'The height\'s dice were a 2, a 3 and a 4: its column keeps them with the reckoning, 12,400 ft, not recorded. The river found, the cataract is asked for in a column of its own, like the jungle on the mountain: in mountain a 2, 3 or 4 finds one',
+    await steps.step('height-and-river', {
+      description: 'The height\'s dice were a 2, a 3 and a 4: its column keeps them with the reckoning, 12,400 ft, not recorded. The river is next, and where it comes from is a direction die: its column lists what lies each way, the ways that are no result struck through, and the same ways are barred on the numbers around the hex',
       verifications: [
         { spec: 'The height\'s column shows the three dice and what they came to', check: async () => {
           await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '2,3,4');
           await expect(page.locator('[data-testid="roll-box-dice-0"] .face')).toHaveText(['2', '3', '4']);
           await expect(page.getByTestId('roll-box-result-0')).toHaveText('2 × 3 × 4 + 100 = 124 => 12,400 ft: not recorded (15,000 or under)');
         } },
-        { spec: 'The cataract\'s column lists its six faces', check: async () => {
-          await expect(page.getByTestId('roll-box-heading-1')).toHaveText('Any cataract? Roll a D6');
+        { spec: 'The river\'s direction has its column of six ways, and the ways that are no result are the ones barred on the board', check: async () => {
+          await expect(page.getByTestId('roll-box-heading-1')).toContainText('Where does the river come from? Roll a D6');
+          await expect(page.locator('[data-testid="roll-box-col-1"] li')).toHaveCount(6);
+          const invalid = await page.locator('[data-testid^="roll-row-1-"][data-invalid="true"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')!.split('-').pop()));
+          const barred = await page.locator('[data-testid^="around-"][data-valid="false"]').evaluateAll((ways) => ways.map((w) => w.getAttribute('data-direction')));
+          expect(invalid.length).toBeGreaterThan(0);
+          expect(barred).toEqual(invalid);
+        } }
+      ]
+    });
+
+    // The river\'s two branches are direction dice, numbered and played out on the board (each a 2 here).
+    for (let i = 0; i < 2; i++) {
+      await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Where does the river come from?');
+      await page.getByTestId('die-face-2-bottom-1').click();
+      await next(page);
+      await next(page);
+      await next(page);
+    }
+    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Any cataract? Roll a D6');
+    await expect(page.getByTestId('roll-box-heading-1')).toHaveText('Any cataract? Roll a D6');
+
+    await steps.step('cataract-asked', {
+      description: 'The river found, the cataract is asked for in a column of its own, like the jungle on the mountain: in mountain a 2, 3 or 4 finds one. The last result, the river\'s second branch, stays beside it',
+      verifications: [
+        { spec: 'The cataract\'s column lists its six faces beside the last direction thrown', check: async () => {
+          await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '2');
           await expect(page.getByTestId('roll-box-hint-1')).toHaveText('2 to 4 finds one in mountain');
           expect(await rowsOf(page, 1)).toEqual(['No cataract', 'Discovered a cataract!', 'Discovered a cataract!', 'Discovered a cataract!', 'No cataract', 'No cataract']);
         } }
@@ -263,16 +282,16 @@ test.describe('053 - The box beside the hex', () => {
     });
 
     await page.getByTestId('die-face-3-bottom-1').click();
-    await expect(page.getByTestId('roll-row-1-3')).toHaveAttribute('data-chosen', 'true');
+    await expect(page.getByTestId('roll-row-0-3')).toHaveAttribute('data-chosen', 'true');
 
     await steps.step('cataract', {
       description: 'The die is a 3: a cataract, its row marked. Its fall is four dice multiplied, described in the next column',
       verifications: [
         { spec: 'The cataract\'s row is marked and the waterfall\'s throw is described beside it', check: async () => {
-          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '3');
-          await expect(page.getByTestId('roll-box-col-1')).toHaveAttribute('data-rolled', '3');
-          await expect(page.getByTestId('roll-box-heading-2')).toHaveText("4D6 multiplied gives the waterfall's height in feet");
-          await expect(page.getByTestId('roll-box-hint-2')).toHaveText('400 ft or more is recorded');
+          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '2');
+          await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '3');
+          await expect(page.getByTestId('roll-box-heading-1')).toHaveText("4D6 multiplied gives the waterfall's height in feet");
+          await expect(page.getByTestId('roll-box-hint-1')).toHaveText('400 ft or more is recorded');
         } }
       ]
     });
@@ -280,7 +299,7 @@ test.describe('053 - The box beside the hex', () => {
     await boxNext(page);
 
     await steps.step('time-up', {
-      description: 'Their four seconds over, the columns answered are gone and only the ask now standing has its column',
+      description: 'Let go by the scenario (at the table the last result stays, dimmed, until the next takes its place), only the ask now standing has its column',
       verifications: [
         { spec: 'One column is left, the waterfall\'s; the terrain\'s line tells jungle with mountain from the two dice thrown on the tables', check: async () => {
           await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '1');
@@ -328,6 +347,7 @@ test.describe('053 - The box beside the hex', () => {
     await boxNext(page);
     await answerAsks(page);
     await expect(page.getByTestId('policy-panel-bottom-1')).toBeVisible();
+    await boxNext(page);
     await expect(page.getByTestId('roll-box')).toHaveCount(0);
     await page.getByTestId('policy-5-bottom-1').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Are they hostile?');

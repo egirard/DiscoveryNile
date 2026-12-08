@@ -34,7 +34,7 @@ async function outfit(page: Page, seat: string, purchases: Record<string, number
 
 // Two canoes paddled by fourteen bearers, seven a canoe, as in scenario 039.
 const CANOES = { canoes: 2, bearers: 14, askaris: 4, food: 60, gifts: 20 };
-/** Let the answered columns' four seconds pass (`?roll-box=hold`). */
+/** Let the last result's column go, as the next result would. */
 const boxNext = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('roll-box:next')));
 const apart = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) => a.x >= b.x + b.width || a.x + a.width <= b.x || a.y >= b.y + b.height || a.y + a.height <= b.y;
 
@@ -47,7 +47,7 @@ test.describe('055 - Every ask of a turn in the box', () => {
     );
 
     // The setting of scenario 053 (seed 60): canoes up the Niger from Brass to c2r6, physical dice switched on there.
-    await page.goto('/table/?new=1&gameId=ABCDE&seed=60&dice=6,6,6,6,1,1,1,1&roll-box=hold');
+    await page.goto('/table/?new=1&gameId=ABCDE&seed=60&dice=6,6,6,6,1,1,1,1&roll-box=300');
     await commission(page, 'bottom-1');
     await commission(page, 'top-1');
     await page.getByTestId('start-game').click();
@@ -93,9 +93,12 @@ test.describe('055 - Every ask of a turn in the box', () => {
 
     await page.getByTestId('die-face-1-bottom-1').click();
     await expect(page.getByTestId('roll-row-0-1')).toHaveAttribute('data-chosen', 'true');
+    // Its time as the news over (four seconds at the table, 0.3 s here), the column stays, dimmed (prompt 116).
+    await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-past', 'true');
+    await expect(page.getByTestId('roll-box-col-0')).toHaveCSS('opacity', '0.6');
 
     await steps.step('hunt-thrown', {
-      description: 'The die is a 1. The hunt\'s column keeps it, the row thrown marked, while the result is read at the edge',
+      description: 'The die is a 1. The hunt\'s column keeps it, the row thrown marked, and after its moment as the news it stays, dimmed, until the next result takes its place',
       verifications: [
         { spec: 'Row 1 is the one marked and nothing more is asked', check: async () => {
           await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '1');

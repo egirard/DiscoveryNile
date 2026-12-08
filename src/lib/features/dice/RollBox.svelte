@@ -113,7 +113,8 @@
     const cy = at.y + at.h / 2;
     const pad = 8;
     // On the side of the hex away from the player's panels, unless the screen ends there.
-    const beside = (side: number) => cx + side * (at!.w * 0.9 + bw / 2);
+    // Beyond the ring of hexes around its hex, which a direction die numbers and plays out (prompt 116).
+    const beside = (side: number) => cx + side * (at!.w * 1.6 + bw / 2);
     const fits = (x: number) => x - bw / 2 >= pad && x + bw / 2 <= viewport.w - pad;
     const away = cx >= seatAt * viewport.w ? 1 : -1;
     const x = fits(beside(away)) ? beside(away) : fits(beside(-away)) ? beside(-away) : Math.min(viewport.w - bw / 2 - pad, Math.max(bw / 2 + pad, beside(away)));
@@ -133,8 +134,8 @@
   // The ask's column is the one nearest the hex, at the box's left or right as the player reads it.
   const nearLeft = $derived((place?.side ?? 1) * Math.round(Math.cos((rotation * Math.PI) / 180)) >= 0);
   /** A column answered whose ask is no longer the one in hand: all but the last, and the last once the next ask is in. */
-  const past = (i: number) => visible[i].rolled !== null && (i < visible.length - 1 ? visible[i + 1].rolled !== null || stage === 'settled' : false);
-  const chosen = (c: BoxColumn, face: number) => c.rows !== null && c.rolled !== null && c.rolled[0] === face;
+  const past = (i: number) => visible[i].rolled !== null && (Boolean(visible[i].dim) || (i < visible.length - 1 ? visible[i + 1].rolled !== null || stage === 'settled' : false));
+  const chosen = (c: BoxColumn, face: number) => c.rows !== null && c.rolled !== null && c.rolled.at(-1) === face; // two empty directions are told as one answer: the last is this die's
 </script>
 
 <div
@@ -160,6 +161,7 @@
       class="column"
       class:blank={c.rolled === null && stage === 'slid'}
       class:aside={c.rolled !== null}
+      class:past={past(i)}
       class:gliding
       data-testid="roll-box-col-{i}"
       data-ask={c.heading}
@@ -174,7 +176,7 @@
       {#if c.rows}
         <ol>
           {#each c.rows as row (row.face)}
-            <li class:chosen={chosen(c, row.face)} class:passed={c.rolled !== null && !chosen(c, row.face)} data-testid="roll-row-{i}-{row.face}" data-chosen={chosen(c, row.face)}>
+            <li class:chosen={chosen(c, row.face)} class:passed={c.rolled !== null && !chosen(c, row.face)} class:invalid={row.invalid} data-testid="roll-row-{i}-{row.face}" data-chosen={chosen(c, row.face)} data-invalid={Boolean(row.invalid)}>
               <span class="face">{row.face}</span>
               <span class="what">{row.text}{#if row.note}{' '}<small>({row.note})</small>{/if}</span>
               {#if row.again}<span class="again" data-testid="roll-row-again-{i}-{row.face}" aria-label="then roll again">+ D6</span>{/if}
@@ -232,6 +234,14 @@
   .column {
     max-width: calc(var(--target) * 6.5);
     transition: opacity 400ms ease;
+  }
+  /* A result no longer the news stays, dimmed, until the next takes its place. */
+  .column.past {
+    opacity: 0.6;
+  }
+  li.invalid .what {
+    text-decoration: line-through;
+    opacity: 0.7;
   }
   .column.blank {
     opacity: 0;

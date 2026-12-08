@@ -56,7 +56,7 @@
      * The six ways out of a hex, numbered on its neighbours as a die gives them (prompt 96): while a direction die is
      * asked for, and as it is played out; `rolled` is the number thrown, and `leaving` has them fade as its hex glows.
      */
-    around?: { hex: HexId; rolled: number | null; leaving: boolean; ms: number } | null;
+    around?: { hex: HexId; rolled: number | null; leaving: boolean; ms: number; invalid?: number[] } | null;
     /** The river already known in the hex held for dice (prompt 100): the ways it is known to come and go, drawn at once. */
     flowing?: { hex: HexId; in: number[]; out: number[] } | null;
     /** Each numbered river's drainage count (prompt 98), shown when a mouse rests on the river's name. */
@@ -321,9 +321,12 @@
       <g class="around" data-testid="directions-around" data-hex={around.hex} data-rolled={around.rolled ?? ''} data-leaving={around.leaving} data-timed={around.ms > 0} style="--ms:{around.ms}ms">
         {#each DIRECTIONS as d (d)}
           {@const n = centre(neighbour(around.hex, d))}
-          <g class="way" class:rolled={around.rolled === d} data-testid="around-{d}" data-direction={d} data-hex={neighbour(around.hex, d)} transform="translate({n.x} {n.y}) {upright}">
+          {@const barred = around.invalid?.includes(d) ?? false}
+          <g class="way" class:rolled={around.rolled === d} class:barred data-testid="around-{d}" data-direction={d} data-valid={!barred} data-hex={neighbour(around.hex, d)} transform="translate({n.x} {n.y}) {upright}">
             <circle r={radius * 0.6} />
             <text font-size={radius * 0.85}>{d}</text>
+            <!-- A face that is no result (prompt 116): nothing lies that way. The bar of a "no" sign through its number. -->
+            {#if barred}<line class="bar" data-testid="way-bar-{d}" x1={-radius * 0.42} y1={radius * 0.42} x2={radius * 0.42} y2={-radius * 0.42} />{/if}
           </g>
         {/each}
       </g>
@@ -565,6 +568,18 @@
     font-weight: 700;
     text-anchor: middle;
     dominant-baseline: central;
+  }
+  .around .way.barred circle {
+    stroke: #d63031;
+    stroke-width: calc(var(--r) * 0.12);
+  }
+  .around .way.barred text {
+    opacity: 0.6;
+  }
+  .around .way .bar {
+    stroke: #d63031;
+    stroke-width: calc(var(--r) * 0.14);
+    stroke-linecap: round;
   }
   .around .way.rolled circle {
     fill: #f2c94c;

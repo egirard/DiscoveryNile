@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { d6, dice, rngFromSeed } from '$lib/game/random';
+import { d6, dice, DiceNeeded, rngFromSeed, withPhysical } from '$lib/game/random';
 import { neighbour, opposite, type Direction, type HexId } from './hex';
 import type { Terrain } from './manifest';
 import { printedCourse, resolveWater, riverDirection, type HexKnowledge, type Knowledge, type RiverCourse, peakStanding } from './rivers';
@@ -213,5 +213,13 @@ describe('the Drainage Basin Rule in a new hex (Rules: Drainage Basin Rule; prom
     const lake: HexKnowledge = { ...mapped('lake'), spills: true };
     const r = resolveWater(rngFromSeed(seedFor([5, 6])), H, 'veldt', knowing({ 2: lake }));
     expect(r.result.river).toMatchObject({ in: [2], out: 5 });
+    // With dice thrown at the table the ask says why a river is here at all (prompt 117).
+    let asked = '';
+    try {
+      resolveWater(withPhysical(rngFromSeed(1), true), H, 'veldt', knowing({ 2: lake }));
+    } catch (e) {
+      if (e instanceof DiceNeeded) asked = `${e.ask.what}; ${e.ask.hint}`;
+    }
+    expect(asked).toBe('Where does the river flow on? Roll a D6; the lake in direction 2 has a river in and none out, so it runs on through here; water or unexplored country that way, else roll again');
   });
 });

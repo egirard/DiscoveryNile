@@ -102,6 +102,24 @@ test.describe('045 - The terrain\'s direction on the board', () => {
     await steps.step('ways-numbered', {
       description: 'The table asks for the die that picks the neighbour to copy, and the board numbers the six hexes around c3r6 as the die will name them (prompt 96): a dark disc and its number on each neighbour, faded in. The board is not dimmed while they are read, and the ask stands clear of them',
       verifications: [
+        { spec: 'The die has its column in the box beside the hex (prompt 116): the jungle to copy in directions 3 to 6, and nothing to copy in 1 and 2, whose numbers on the board are barred', check: async () => {
+          await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-ask', 'Terrain in the new hex: Roll a D6 for the neighbour to copy');
+          await expect(page.locator('[data-testid="roll-box-col-0"] li .what')).toHaveText(['Nothing to copy', 'Nothing to copy', 'Jungle', 'Jungle', 'Jungle', 'Jungle']);
+          for (const d of [1, 2]) {
+            await expect(page.getByTestId(`around-${d}`)).toHaveAttribute('data-valid', 'false');
+            await expect(page.getByTestId(`way-bar-${d}`)).toBeVisible();
+            await expect(page.getByTestId(`roll-row-0-${d}`)).toHaveAttribute('data-invalid', 'true');
+          }
+          for (const d of [3, 4, 5, 6]) {
+            await expect(page.getByTestId(`around-${d}`)).toHaveAttribute('data-valid', 'true');
+            await expect(page.getByTestId(`way-bar-${d}`)).toHaveCount(0);
+          }
+          const box = (await page.getByTestId('roll-box').boundingBox())!;
+          for (const d of [1, 2, 3, 4, 5, 6]) {
+            const way = (await page.getByTestId(`around-${d}`).boundingBox())!;
+            expect(box.x >= way.x + way.width || box.x + box.width <= way.x || box.y >= way.y + way.height || box.y + box.height <= way.y, `the box is clear of number ${d}`).toBe(true);
+          }
+        } },
         { spec: 'Six numbers lie on the six neighbours of c3r6, each on the hex in its direction; none is marked as thrown', check: async () => {
           const around = page.getByTestId('directions-around');
           await expect(around).toHaveAttribute('data-hex', 'c3r6');

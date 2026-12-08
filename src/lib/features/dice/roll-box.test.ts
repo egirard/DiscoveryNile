@@ -5,7 +5,7 @@ import { created, event, resetSequence } from '$lib/game/test-fixtures';
 import { card } from '$features/cards/deck';
 import { moveTargets } from '$features/exploration/reducer';
 import type { GameEvent } from '$lib/game/events';
-import { answeredColumn, pendingColumn } from './roll-box';
+import { answeredColumn, invalidDirections, pendingColumn } from './roll-box';
 
 beforeEach(resetSequence);
 
@@ -32,7 +32,7 @@ function stepping(): GameEvent[] {
 const roll = (values: number[]) => event('dice/rolled', { seat: 'bottom-1', values });
 
 describe('the column an ask opens beside its hex', () => {
-  it('a single die lists its six faces with what each means; a direction die opens none', () => {
+  it('a single die lists its six faces with what each means; a direction die lists what lies each way, the empty ways marked as no result', () => {
     const lost = reduce(stepping());
     expect(lost.diagnostics).toEqual([]);
     const box = pendingColumn(lost)!;
@@ -43,7 +43,14 @@ describe('the column an ask opens beside its hex', () => {
     expect(new Set(box.column.rows!.map((r) => r.text))).toEqual(new Set(['Lost!', 'Not lost']));
     const direction = reduce([...stepping(), roll([6])]);
     expect(direction.awaiting!.prompt).toMatch(/neighbour to copy/);
-    expect(pendingColumn(direction)).toBeNull();
+    // Prompt 116: the die for the neighbour to copy has its column too. West of Mombasa nothing is mapped in directions 4 to 6.
+    const ways = pendingColumn(direction)!.column;
+    expect(ways.heading).toBe('Terrain in the new hex: Roll a D6 for the neighbour to copy');
+    expect(ways.rows!.filter((r) => r.invalid).map((r) => r.face)).toEqual(invalidDirections(direction.awaiting));
+    expect(ways.rows!.filter((r) => r.invalid).every((r) => r.text === 'Nothing to copy' && r.again)).toBe(true);
+    expect(ways.rows!.filter((r) => !r.invalid).every((r) => /^[A-Z][a-z ]+$/.test(r.text))).toBe(true);
+    expect(invalidDirections(direction.awaiting)).toEqual(expect.arrayContaining([4, 5, 6]));
+    expect(invalidDirections(lost.awaiting)).toEqual([]);
   });
   it('the dice in, the column is answered with them and what they meant; the terrain table marks the faces that roll again', () => {
     const events = stepping();
