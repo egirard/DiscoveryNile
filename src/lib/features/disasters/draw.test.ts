@@ -9,8 +9,8 @@ const LAYOUT = { bottom: 2, top: 2, left: 1, right: 1 };
 const seatAndCommission = (seat: string) => [event('seat/taken', { seat, uid: `table:${seat}` }), event('explorer/commissioned', { seat, specialties: [] })];
 // Seed 863 (found by search; shared with scenario 013): bottom-1 pays passage to Mombasa and keeps $700; after the
 // Europe draws the deck yields card 1 (veldt: an askari killed), card 29 (jungle: no effect here) and card 23 (the rhino).
-// Dice: roll-off 6,6,6,6 / 1,1,1,1; then the rhino's charges, five hunters each: 1,2,3,4,5 (miss) and 1,1,6,1,1.
-const SCRIPT = [6, 6, 6, 6, 1, 1, 1, 1, 1, 2, 3, 4, 5, 1, 1, 6, 1, 1];
+// Dice: roll-off 6,6,6,6 / 1,1,1,1; then the rhino's charges, five hunters each: 1,2,3,4,5 (miss) and 1,1,6: the rhino dead, the last two do not shoot (prompt 119).
+const SCRIPT = [6, 6, 6, 6, 1, 1, 1, 1, 1, 2, 3, 4, 5, 1, 1, 6];
 const FOOT = { askaris: 5, bearers: 15, food: 100 };
 
 function toTheVeldt() {
@@ -70,7 +70,7 @@ describe('the disaster step of an African turn (rules §10)', () => {
     const r6 = reduce([...ev6, ...pass('top-1', reduce(ev6)), face()]);
     const rhino = r6.turn!.log[0];
     expect(rhino).toMatchObject({ card: 'card-23', applies: true, outcome: '1 bearer killed by the rhino, the rhino is shot on charge 2' });
-    expect(rhino.rolls.map((r) => r.value)).toEqual([1, 2, 3, 4, 5, 1, 1, 6, 1, 1]);
+    expect(rhino.rolls.map((r) => r.value)).toEqual([1, 2, 3, 4, 5, 1, 1, 6]);
     expect(r6.explorers[0].chart).toMatchObject({ askaris: 4, bearers: 14 });
     expect(r6.turn!.moved).toBe(false);
   });

@@ -52,13 +52,15 @@ describe('disaster effects', () => {
     expect(fail.sick.askaris).toBe(4);
   });
   it('the rhino charges until shot, one man lost per unanswered charge; zoologists hit on 5', () => {
-    // Hunters: explorer + 5 askaris = 6 dice per charge. Charge 1 misses, charge 2 the explorer rolls a 6.
-    const r = resolve(23, veldt, FOOT, [1, 2, 3, 4, 5, 1, 6, 1, 1, 1, 1, 1]);
-    expect(r.rolls).toHaveLength(12);
+    // Hunters: explorer + 5 askaris = 6 dice per charge. Charge 1 misses, charge 2 the explorer rolls a 6: the rhino
+    // is dead and nobody else shoots (prompt 119), so the dice scripted after the 6 are never thrown.
+    const r = resolve(23, veldt, FOOT, [1, 2, 3, 4, 5, 1, 6, 6, 6, 6, 6, 6]);
+    expect(r.rolls.map((x) => x.value)).toEqual([1, 2, 3, 4, 5, 1, 6]);
     expect(r.chart.bearers).toBe(14);
     expect(r.outcome).toBe('1 bearer killed by the rhino, the rhino is shot on charge 2');
     const zoo = resolve(23, veldt, FOOT, [5, 1, 1, 1, 1, 1], ['zoology']);
     expect(zoo.chart.bearers).toBe(15);
+    expect(zoo.rolls).toHaveLength(1);
   });
   it('halves, overturns and the bad omens', () => {
     const mounted = chart({ horses: 11, askaris: 4, guides: 1, bearers: 2, muskets: 1, gifts: 20, food: 50 });

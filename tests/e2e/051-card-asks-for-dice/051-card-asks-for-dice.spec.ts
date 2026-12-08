@@ -110,15 +110,13 @@ test.describe('051 - A card that asks for dice', () => {
 
     await page.getByTestId('die-face-1-bottom-1').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('An askari shoots');
-    await page.getByTestId('die-face-2-bottom-1').click();
-    await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('An askari shoots');
 
     await steps.step('shots', {
-      description: 'The explorer misses (1) and so does the first askari (2): the second askari\'s shot is asked for, the shots so far read back in the panel, and still no card lies over it',
+      description: 'The explorer misses (1): the first askari\'s shot is asked for, the shot so far read back in the panel, and still no card lies over it',
       verifications: [
-        { spec: 'Two dice are in for the card and the third is asked for', check: async () => {
+        { spec: 'One die is in for the card and the next is asked for', check: async () => {
           const a = (await state(page)).awaiting!;
-          expect(a.rolled.map((r) => r.values)).toEqual([[1], [2]]);
+          expect(a.rolled.map((r) => r.values)).toEqual([[1]]);
           await expect(page.getByTestId('disaster-panel-bottom-1')).toHaveCount(0);
         } }
       ]
@@ -128,7 +126,7 @@ test.describe('051 - A card that asks for dice', () => {
     await expect.poll(async () => (await state(page)).turn!.phase).toBe('act');
 
     await steps.step('rhino-shot', {
-      description: 'The second askari\'s 6 kills the rhino on its first charge: the card is done with, nobody is lost, and the turn goes on',
+      description: 'The first askari\'s 6 kills the rhino on its first charge. The rhino dead, the second askari does not shoot (prompt 119): no more dice are asked for, the card is done with, nobody is lost, and the turn goes on',
       verifications: [
         { spec: 'The game is past the card with nothing awaited, and the expedition is whole', check: async () => {
           const s = await state(page);
@@ -136,6 +134,8 @@ test.describe('051 - A card that asks for dice', () => {
           expect(s.turn).toMatchObject({ current: 'bottom-1', phase: 'act' });
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!.chart).toMatchObject({ askaris: 2, bearers: 8 });
           expect(s.turn!.log.find((r) => r.kind === 'disaster')!.outcome).toContain('the rhino is shot on charge 1');
+          // Two askaris and the explorer could shoot; only two dice were thrown, the kill the last of them.
+          expect(s.turn!.log.find((r) => r.kind === 'disaster')!.rolls.map((r) => r.value)).toEqual([1, 6]);
           expect(s.diagnostics).toEqual([]);
         } },
         { spec: 'No card and no scrim of it are on the table', check: async () => {

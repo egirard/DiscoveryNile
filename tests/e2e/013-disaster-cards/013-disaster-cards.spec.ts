@@ -46,10 +46,10 @@ test.describe('013 - Disaster cards', () => {
     );
 
     // Seed 863 with the dice script 6,6,6,6 1,1,1,1 (roll-off: bottom-1 first), then the rhino's two charges with
-    // five hunters each: 1,2,3,4,5 (every shot misses) and 1,1,6,1,1 (an askari kills it). Shuffles are not scripted:
+    // five hunters each: 1,2,3,4,5 (every shot misses) and 1,1,6 (an askari kills it, and the last two do not shoot: prompt 119). Shuffles are not scripted:
     // with this seed bottom-1 pays passage to Mombasa and keeps $700, and the deck's next cards after the Europe draws
     // are card 1 (veldt), card 29 (jungle) and card 23 (veldt).
-    await page.goto('/table/?new=1&gameId=ABCDE&seed=863&dice=6,6,6,6,1,1,1,1,1,2,3,4,5,1,1,6,1,1');
+    await page.goto('/table/?new=1&gameId=ABCDE&seed=863&dice=6,6,6,6,1,1,1,1,1,2,3,4,5,1,1,6');
     await commission(page, 'bottom-1');
     await commission(page, 'top-1');
     await page.getByTestId('start-game').click();
@@ -145,13 +145,13 @@ test.describe('013 - Disaster cards', () => {
     await nextRound(page);
 
     await steps.step('rhino-charges', {
-      description: 'Card 23: a rhino charges. The explorer and four askaris fire at each charge; the first volley misses and a bearer dies, the second has a six and the rhino falls',
+      description: 'Card 23: a rhino charges. The explorer and four askaris fire at each charge; the first volley misses and a bearer dies; in the second the third shot is a six and the rhino falls, so the last two hold their fire',
       verifications: [
-        { spec: 'Ten dice are shown: 1,2,3,4,5 then 1,1,6,1,1, and the note tells the story', check: async () => {
+        { spec: 'Eight dice are shown: 1,2,3,4,5 then 1,1,6, none after the kill, and the note tells the story', check: async () => {
           await expect(page.getByTestId('disaster-card-bottom-1')).toHaveAttribute('data-card', 'card-23');
           await expect(page.getByTestId('disaster-note-bottom-1')).toHaveText('1 bearer killed by the rhino, the rhino is shot on charge 2');
           const s = await state(page);
-          expect(s.turn!.log[0].rolls.map((r) => r.value)).toEqual([1, 2, 3, 4, 5, 1, 1, 6, 1, 1]);
+          expect(s.turn!.log[0].rolls.map((r) => r.value)).toEqual([1, 2, 3, 4, 5, 1, 1, 6]);
         } },
         { spec: 'The chart shows 14 bearers and 4 askaris, and all three cards are in the discard pile', check: async () => {
           await expect(page.getByTestId('have-bearers-bottom-1')).toHaveAttribute('data-count', '14');

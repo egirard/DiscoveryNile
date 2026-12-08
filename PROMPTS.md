@@ -751,3 +751,9 @@ terrain in the new hex does not need a table of results - simply add text for "r
 actually, I'm okay with the terrain listing... please put it back
 
 `Outcome: nothing to put back: the listing for the neighbour to copy had not been taken out, and stays as built for prompt 116.`
+
+## 119. 2026-12-08
+
+after the rhino is killed, we can stop rolling
+
+`Outcome: the shooting at a disaster card's animals stops once the kills that matter are made: one for the rhino (each charge) and the single crocodile, four for the four crocodiles and the hippos, twelve for the baboons, as many raiders as there are animals to steal. No die is asked for, or thrown by the table, at an animal already dead; the log lists only the dice thrown. Scenario 051 (G-226).`
