@@ -67,3 +67,27 @@ describe('the column an ask opens beside its hex', () => {
     expect(pendingColumn(mixed)!.column.rows!.map((r) => r.text)).toEqual(['Jungle alone', 'Jungle with mountain', 'Jungle with swamp', 'Jungle alone', 'Jungle alone', 'Jungle alone']);
   });
 });
+
+describe('every ask of a turn thrown in a hex (prompt 114)', () => {
+  it('the evening\'s hunt opens its column beside the hex the expedition camps in; the roll for first player, thrown in Europe, opens none', () => {
+    const opening = [created('ABCDE', LAYOUT, 24), ...seatAndCommission('bottom-1'), ...seatAndCommission('top-1'), event('dice/physical', { on: true }), event('game/started', {})];
+    const first = reduce(opening);
+    expect(first.awaiting!.prompt).toMatch(/Who goes first/);
+    expect(pendingColumn(first)).toBeNull();
+    // The step into c24r12 with every die a 3, until nothing more is asked; then the turn ends where it stands.
+    let events = stepping();
+    for (let i = 0; i < 40 && reduce(events).awaiting; i++) events = [...events, roll(Array.from({ length: reduce(events).awaiting!.count }, () => 3))];
+    const stepped = reduce(events);
+    expect(stepped.awaiting).toBeNull();
+    const at = stepped.explorers.find((e) => e.seat === 'bottom-1')!.location;
+    expect(at).toMatchObject({ kind: 'hex' });
+    const evening = reduce([...events, event('turn/ended', { seat: 'bottom-1' })]);
+    expect(evening.awaiting!.prompt).toMatch(/^Hunt/);
+    const box = pendingColumn(evening)!;
+    expect(box).toMatchObject({ hex: (at as { hex: string }).hex, seat: 'bottom-1' });
+    expect(box.column.heading).toBe('Hunt: Roll a D6');
+    expect(box.column.rows!.map((r) => r.face)).toEqual([1, 2, 3, 4, 5, 6]);
+    const fed = reduce([...events, event('turn/ended', { seat: 'bottom-1' }), roll([3])]);
+    expect(answeredColumn(evening, fed)!.column).toMatchObject({ heading: 'Hunt: Roll a D6', rolled: [3] });
+  });
+});

@@ -121,7 +121,10 @@
     // The panels stand clear of the box and of its hex together, so the hex is never hidden as the box opens.
     const left = Math.min(x - bw / 2, at.x);
     const top = Math.min(y - bh / 2, at.y);
-    return { x, y, side: x >= cx ? 1 : -1, rect: { x: left, y: top, w: Math.max(x + bw / 2, at.x + at.w) - left, h: Math.max(y + bh / 2, at.y + at.h) - top } };
+    // Beside its hex and not turned on its side, the box is held by the edge nearest the hex, so a column more or
+    // less never moves that edge, not even for the frame before the new width is measured.
+    const edge = !sideways && x === beside(x >= cx ? 1 : -1) ? x - (x >= cx ? 1 : -1) * (bw / 2) : null;
+    return { x, y, edge, side: x >= cx ? 1 : -1, rect: { x: left, y: top, w: Math.max(x + bw / 2, at.x + at.w) - left, h: Math.max(y + bh / 2, at.y + at.h) - top } };
   });
   $effect(() => {
     onplace?.(place?.rect ?? null);
@@ -150,7 +153,7 @@
   aria-label="What the dice are rolled for in the hex"
   bind:offsetWidth={w}
   bind:offsetHeight={h}
-  style="left:{place?.x ?? 0}px; top:{place?.y ?? 0}px; --rotation:{rotation}deg"
+  style="left:{place?.edge ?? place?.x ?? 0}px; top:{place?.y ?? 0}px; --rotation:{rotation}deg; --tx:{place && place.edge !== null ? (place.side > 0 ? '0%' : '-100%') : '-50%'}"
 >
   {#each visible as c, i (c.key)}
     <div
@@ -205,7 +208,7 @@
     font-family: 'Nile Sans', 'DejaVu Sans', sans-serif;
     font-size: calc(var(--target) * 0.27);
     pointer-events: none;
-    transform: translate(-50%, -50%) rotate(var(--rotation));
+    transform: translate(var(--tx, -50%), -50%) rotate(var(--rotation));
     visibility: hidden;
   }
   .roll-box.placed {

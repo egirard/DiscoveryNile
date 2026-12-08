@@ -4,6 +4,7 @@
 // lost check, the terrain table, what the jungle hides, the cataract, whether they attack). The dice in, the column
 // keeps them: the row thrown is marked, or the dice and their sum are written out, for up to four seconds, while
 // the next ask opens its own column beside it. The direction dice are not in the box: the board plays those out.
+// Every ask of a turn thrown in a hex has its column (prompt 114): the hunt, the sick, a card's dice with the rest.
 // This module is the pure part: the column an ask opens, and the column a change of the game answered.
 import type { GameState, RollRecord } from '$lib/game/state';
 import type { SeatId } from '$lib/tabletop/seats';
@@ -20,9 +21,6 @@ export const ROLL_SLIDE_MS = 1000;
 /** The asks of the terrain table and of its second die (generate.ts). */
 export const TABLE_ASK = 'Terrain in the new hex: Roll a D6';
 export const MIXED_ASKS = ['Jungle alone? Roll a D6', 'Jungle too? Roll a D6'];
-/** The events whose dice concern a hex on the board: the step into it, and the meeting with its natives. */
-const BOX_EVENTS = ['expedition/moved', 'natives/policy'];
-
 export interface BoxRow {
   face: number;
   text: string;
@@ -58,23 +56,25 @@ const verdict = (result: string): string => (result.includes('=>') ? result.slic
 export const isTableAsk = (heading: string): boolean => heading === TABLE_ASK;
 export const isMixedAsk = (heading: string): boolean => MIXED_ASKS.includes(heading);
 
-/** The hex a held event's dice concern: the hex stepped into, or the hex where the natives are met. */
+/**
+ * The hex a held event's dice stand beside (prompt 114: every ask of a turn): the hex stepped into, else the hex
+ * the expedition is in, for the natives met there, a disaster card, the evening's hunt and the sick. Null when the
+ * explorer is in no hex (the roll for first player, in Europe).
+ */
 function hexOf(state: GameState): HexId | null {
   const held = state.awaiting;
-  if (!held || !BOX_EVENTS.includes(held.event.type)) return null;
-  // The evening's dice of a step that ends the turn (the hunt, the sick) concern the camp, not the hex.
-  if (held.stream === 'hunting' || held.stream === 'sickness') return null;
+  if (!held) return null;
   const into = steppingInto(held);
   if (into) return into;
   const at = state.explorers.find((e) => e.seat === held.seat)?.location;
-  return at?.kind === 'hex' ? (at.hex as HexId) : null;
+  return at && 'hex' in at ? (at.hex as HexId) : null;
 }
 
-/** The column the ask now standing opens, with the hex it stands beside; null for a direction die, a throw in parts, or dice that concern no hex. */
+/** The column the ask now standing opens, with the hex it stands beside; null for a direction die, which the board plays out, or dice thrown in no hex. */
 export function pendingColumn(state: GameState): Boxed | null {
   const held = state.awaiting;
   const hex = hexOf(state);
-  if (!held || !hex || held.parts || directionAsked(held)) return null;
+  if (!held || !hex || directionAsked(held)) return null;
   const words = asked(held.prompt);
   const cut = words.indexOf('; ');
   const heading = cut < 0 ? words : words.slice(0, cut);

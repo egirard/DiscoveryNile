@@ -86,6 +86,11 @@ test.describe('051 - A card that asks for dice', () => {
     await steps.step('dice-asked', {
       description: 'The card is applied and asks for its first die, the explorer\'s shot at the charging rhino. The card has made way: the ask stands alone at the edge, nothing over it',
       verifications: [
+        { spec: 'The shot has its column in the box beside the expedition\'s hex (prompt 114): six faces, only a 6 a kill', check: async () => {
+          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '1');
+          await expect(page.getByTestId('roll-box-heading-0')).toContainText('shoots at the charge');
+          await expect(page.locator('[data-testid="roll-box-col-0"] li .what')).toHaveText(['A miss', 'A miss', 'A miss', 'A miss', 'A miss', 'A kill']);
+        } },
         { spec: 'The explorer\'s shot is asked for, and the game still stands at the card until the dice are in', check: async () => {
           await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('The explorer shoots at the charge 1: Roll a D6');
           const s = await state(page);

@@ -72,6 +72,11 @@ test.describe('047 - Sickness dice', () => {
     await steps.step('bearers-asked-together', {
       description: 'The turn ends with three sick bearers and nothing to eat. The hunt is in, and the table asks once for the three sick bearers: three dice, a die a man, to come as the player likes',
       verifications: [
+        { spec: 'The ask has its column in the box beside the expedition\'s hex (prompt 114), with what a die means', check: async () => {
+          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '1');
+          await expect(page.getByTestId('roll-box-heading-0')).toHaveText('Sick bearers: a die each');
+          await expect(page.getByTestId('roll-box-hint-0')).toContainText('dies');
+        } },
         { spec: 'One ask for three dice names the three sick bearers and what a die means; none is in yet', check: async () => {
           await expect(page.getByTestId('dice-ask-bottom-1')).toHaveText('Sick bearers: a die each; none can recover, 2+ dies (starving too)');
           await expect(page.getByTestId('dice-prompt-bottom-1')).toHaveAttribute('data-count', '3');
