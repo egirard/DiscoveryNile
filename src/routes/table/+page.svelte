@@ -28,6 +28,7 @@
   import CardFlight from '$features/cards/CardFlight.svelte';
   import CardWaiting from '$features/cards/CardWaiting.svelte';
   import EuropeTurn from '$features/turn/EuropeTurn.svelte';
+  import { canOutfitAgain, nothingBought } from '$features/expedition/outfit';
   import { dealtInEurope, destinations, homeNotice, sailNotice, timing, FLIP_MS, SAIL_NOTICE_MS, type Destination } from '$features/turn/europe';
   import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, turnSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
@@ -43,7 +44,7 @@
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
   import RollBox from '$features/dice/RollBox.svelte';
-  import { answeredColumn, invalidDirections, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
+  import { approachColumn, answeredColumn, invalidDirections, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
   import DisasterCard from '$features/disasters/DisasterCard.svelte';
   import { situationOf } from '$features/disasters/draw';
   import { applies as disasterApplies } from '$features/disasters/resolve';
@@ -257,14 +258,27 @@
     return gameState.explorers.filter((e) => e.seat !== seat && e.location.kind !== 'dead' && e.location.kind !== 'captive' && standingHex(e) === hex && (e.chart || chartOf(gameState, e)));
   }
   async function outfit(seat: Seat, purchases: Purchases) {
+    outfitAgain = null;
     await game?.append('expedition/outfitted', { seat: seat.id, purchases });
   }
 
-  /** The seat (if any) that is outfitting right now: current, at a port, not yet outfitted. */
+  /** The seat that has come back to its chart (prompt 120): outfitted, still in port as bought. */
+  let outfitAgain = $state<string | null>(null);
+  /** The seat (if any) that is outfitting right now: current, at a port, not yet outfitted, or come back to the chart while in port. */
   const outfitting = $derived.by(() => {
     const seat = seats.find((s) => s.id === gameState.turn?.current);
     const explorer = seat ? explorerAt(gameState, seat.id) : undefined;
-    return seat && explorer && explorer.location.kind === 'port' && !explorer.chart && gameState.turn?.phase === 'act' ? { seat, explorer, port: explorer.location.port } : null;
+    if (!seat || !explorer || explorer.location.kind !== 'port' || gameState.turn?.phase !== 'act') return null;
+    if (!explorer.chart) return { seat, explorer, port: explorer.location.port, budget: explorer.money, bought: null };
+    if (outfitAgain === seat.id && canOutfitAgain(gameState, explorer)) return { seat, explorer, port: explorer.location.port, budget: explorer.outfit!.budget, bought: explorer.outfit!.bought };
+    return null;
+  });
+  /** A step out of port with nothing bought (prompt 120): asked about first, at the seat's edge. */
+  let leavingPort = $state<{ seat: Seat; hex: HexId; port: string } | null>(null);
+  $effect(() => {
+    // The turn moved on, or the chart was filled after all: the question goes.
+    const e = leavingPort && explorerAt(gameState, leavingPort.seat.id);
+    if (leavingPort && !(gameState.turn?.current === leavingPort.seat.id && e?.location.kind === 'port' && e.chart && nothingBought(e.chart))) leavingPort = null;
   });
 
   const boardTokens = $derived.by((): BoardToken[] =>
@@ -298,7 +312,8 @@
     return { seat, card: gameState.turn.disaster.card, applies: situation ? disasterApplies(cardOf(gameState.turn.disaster.card), situation) : false };
   });
   const facingNatives = $derived.by(() => {
-    if (gameState.turn?.phase !== 'natives') return null;
+    // The policy chosen and its dice asked for, the list has been answered: it makes way for the dice (prompt 120).
+    if (gameState.turn?.phase !== 'natives' || gameState.awaiting) return null;
     const seat = seats.find((s) => s.id === gameState.turn!.current);
     const explorer = seat && explorerAt(gameState, seat.id);
     if (!seat || !explorer || explorer.location.kind !== 'hex') return null;
@@ -316,7 +331,7 @@
     return tribe?.pending ? { seat, prisoners: tribe.pending.prisoners } : null;
   });
   const negotiating = $derived.by(() => {
-    if (gameState.turn?.phase !== 'negotiate') return null;
+    if (gameState.turn?.phase !== 'negotiate' || gameState.awaiting) return null;
     const seat = seats.find((s) => s.id === gameState.turn!.current);
     const explorer = seat && explorerAt(gameState, seat.id);
     if (!seat || !explorer || explorer.location.kind !== 'hex' || !explorer.chart) return null;
@@ -509,7 +524,8 @@
     answeredBoxes = boxes.map((b) => ({ ...b, expired: BOX_SPENT }));
     if (!ROLL_BOX.hold && !BOX_SPENT) setTimeout(() => (answeredBoxes = answeredBoxes.map((a) => (keys.includes(a.column.key) ? { ...a, expired: true } : a))), ROLL_BOX.ms);
   }
-  const liveBox = $derived(pendingColumn(gameState));
+  // A meeting with natives opens the box with no die at all (prompt 120): how to approach them, in brief.
+  const liveBox = $derived(pendingColumn(gameState) ?? approachColumn(gameState));
   /** A column answered that is no longer shown: spent at once in the scenarios' build, but for the terrain table while its second die is asked. */
   const goneBox = (a: { expired: boolean; column: { heading: string } }, live: Boxed | null) => BOX_SPENT && a.expired && !(isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading));
   const rollBox = $derived.by(() => {
@@ -548,9 +564,10 @@
   // still stands at an edge or the board is playing out a die: the draw waits its turn.
   const CARD_FLIGHT = flightSetting(typeof location === 'undefined' ? '' : location.search, import.meta.env.VITE_CARD_FLIGHT_MS);
   const CARD_TURN_HOLD = turnSetting(typeof location === 'undefined' ? '' : location.search);
-  type Drawn = ReturnType<typeof cardsDrawn>[number];
-  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number; slot?: CardId }
-  interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number }
+  /** `open`: the cards are not kept face down once they land (the hands dealt as the game starts, prompt 120). */
+  type Drawn = ReturnType<typeof cardsDrawn>[number] & { open?: boolean };
+  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number; slot?: CardId; open?: boolean }
+  interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number; open: boolean }
   let pendingDraws = $state<Drawn[]>([]);
   let flights = $state<Flight[]>([]);
   let waitingCards = $state<Waiting[]>([]);
@@ -640,7 +657,7 @@
         // The deck lies on its end: a card's length is the longer side of its box.
         const width = Math.max(deck.width, deck.height);
         const n = Math.min(d.count, MOST_FLIGHTS);
-        for (let i = 0; i < n; i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS, count: d.count });
+        for (let i = 0; i < n; i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS, count: d.count, open: d.open });
       }
       pendingDraws = [];
       flights = [...flights, ...made];
@@ -648,7 +665,7 @@
   });
   /** The panel a face-down card turns into (prompt 102): the seat's card or hand standing unseen at its edge, or the hand under the roll for first player. */
   const panelToTurnInto = (seat: string) =>
-    document.querySelector<HTMLElement>(`.landing[data-landing="true"] > [data-testid$="-edge-${seat}"]`) ?? document.querySelector<HTMLElement>(`[data-testid="first-player-edge-${seat}"] .landing[data-landing="true"]`);
+    document.querySelector<HTMLElement>(`.landing[data-landing="true"] > [data-testid$="-edge-${seat}"]`) ?? document.querySelector<HTMLElement>(`[data-testid="first-player-edge-${seat}"] .landing[data-landing="true"] > *`);
   /** A card has landed: the last of its draw leaves one card lying face down on the turn record. */
   function landed(f: Flight) {
     flights = flights.filter((x) => x.id !== f.id);
@@ -656,7 +673,7 @@
     if (f.slot) return void (dealt = dealt.map((d) => (d.id === f.slot ? { ...d, landed: true } : d)));
     if (flights.some((x) => x.seat === f.seat)) return;
     const earlier = waitingCards.find((w) => w.seat === f.seat);
-    waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0) }];
+    waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0), open: Boolean(f.open) && (earlier?.open ?? true) }];
   }
   let lastSeen: GameState | null = null;
   $effect(() => {
@@ -678,13 +695,17 @@
     if (before.gameId === now.gameId) {
       // The seat whose turn it is in Europe is dealt its cards into its row; any other draw flies to the turn record.
       const row = (CARD_FLIP.ms > 0 || CARD_FLIP.hold) && gameEvents.at(-1)?.type !== 'turn/undone' ? dealtInEurope(before, now) : null;
-      flyCards(cardsDrawn(before, now).filter((d) => !(row && d.kind === 'donation' && d.seat === row.seat)));
+      // Only a new card is kept face down (prompt 120): the hands dealt as the game starts turn up as they land.
+      flyCards(cardsDrawn(before, now).filter((d) => !(row && d.kind === 'donation' && d.seat === row.seat)).map((d) => (before.turn ? d : { ...d, open: true })));
       if (row) dealCards(row.seat, row.ids);
       playReveal(revealSteps(before, now));
       // The dice of an ask beside a hex are in: its column stays a while with them. With the table's own dice no
       // ask stood, and the terrain table is shown as it was decided.
       const answered = answeredColumn(before, now);
-      keepAnswered(answered ? [answered] : !before.awaiting ? tableDecided(before, now) : []);
+      // The policy chosen towards the natives is the answer to the box's first column (prompt 120).
+      const last = gameEvents.at(-1);
+      const approached = last?.type === 'natives/policy' ? approachColumn(before, Number((last.payload as { policy?: unknown }).policy)) : null;
+      keepAnswered(answered ? [answered] : approached ? [approached] : !before.awaiting ? tableDecided(before, now) : []);
     }
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -962,16 +983,23 @@
   async function takeWater(seat: string, rations: number) {
     await game?.append('water/taken', { seat, rations });
   }
-  async function move(hex: HexId) {
+  async function move(hex: HexId, sure = false) {
     const seat = gameState.turn?.current;
-    if (seat) await game?.append('expedition/moved', { seat, path: [hex] });
+    if (!seat) return;
+    // Out of port with nothing bought: the player is asked first (prompt 120).
+    const explorer = explorerAt(gameState, seat);
+    const at = seats.find((x) => x.id === seat);
+    if (!sure && at && explorer?.location.kind === 'port' && explorer.chart && nothingBought(explorer.chart)) return void (leavingPort = { seat: at, hex, port: BOARD.ports[explorer.location.port].name });
+    leavingPort = null;
+    outfitAgain = null;
+    await game?.append('expedition/moved', { seat, path: [hex] });
   }
 
   // The cards a seat has not looked at yet (prompt 44): the hand dealt at the start, shown beside the roll for first
   // player while the table stands still, and after that, or a card drawn later, at the seat's edge until taken or the
   // seat acts. The panel stands aside while another panel of the seat's is up.
   const unseenAt = (seat: string): CardId[] => explorerAt(gameState, seat)?.unseen ?? [];
-  const busySeats = $derived(new Set([awaitingSeat?.id, outfitting?.seat.id, facingDisaster?.seat.id, facingNatives?.seat.id, dealingSpoils?.seat.id, negotiating?.seat.id, trading?.seat.id, retiring?.seat.id, splitting?.seat.id, reorganising?.seat.id, dieNotice?.seat.id, lingering?.seat.id].filter((x): x is SeatId => Boolean(x))));
+  const busySeats = $derived(new Set([awaitingSeat?.id, outfitting?.seat.id, facingDisaster?.seat.id, facingNatives?.seat.id, dealingSpoils?.seat.id, negotiating?.seat.id, trading?.seat.id, retiring?.seat.id, splitting?.seat.id, reorganising?.seat.id, dieNotice?.seat.id, lingering?.seat.id, leavingPort?.seat.id].filter((x): x is SeatId => Boolean(x))));
   // The prompt to move (prompt 74): the turn's record at the seat's edge says what the table waits for, a hex picked
   // or the end of the turn, whenever no other panel of the seat's is saying something else.
   const movePrompt = $derived.by(() => {
@@ -1239,7 +1267,21 @@
 
   {#if outfitting}
     <EdgePanel seat={outfitting.seat} {viewport} inset={railDepth + target * 0.4} testid="outfit-panel-{outfitting.seat.id}">
-      <ExpeditionChart seat={outfitting.seat.id} port={outfitting.port} budget={outfitting.explorer.money} onconfirm={(p) => outfit(outfitting!.seat, p)} />
+      <ExpeditionChart seat={outfitting.seat.id} port={outfitting.port} budget={outfitting.budget} bought={outfitting.bought} onconfirm={(p) => outfit(outfitting!.seat, p)} />
+    </EdgePanel>
+  {/if}
+  {#if leavingPort}
+    <!-- Out of port with nothing bought (prompt 120): asked first, the table still until it is answered. -->
+    <div class="scrim" data-testid="leave-port-scrim" aria-hidden="true"></div>
+    <EdgePanel seat={leavingPort.seat} {viewport} inset={railDepth + target * 0.4} testid="leave-port-edge-{leavingPort.seat.id}" raised>
+      <div class="notice" data-testid="leave-port-{leavingPort.seat.id}" role="alertdialog" aria-labelledby="leave-port-title-{leavingPort.seat.id}">
+        <p class="title" id="leave-port-title-{leavingPort.seat.id}">Leave {leavingPort.port} with nothing?</p>
+        <p class="why" data-testid="leave-port-why-{leavingPort.seat.id}">The expedition has not been outfitted: no men, no food, no gifts. Once out of port nothing more can be bought.</p>
+        <span class="choices">
+          <button type="button" class="carry-on back" data-testid="leave-port-cancel-{leavingPort.seat.id}" onclick={() => { const seat = leavingPort!.seat.id; leavingPort = null; outfitAgain = seat; }}>Cancel</button>
+          <button type="button" class="carry-on" data-testid="leave-port-proceed-{leavingPort.seat.id}" onclick={() => move(leavingPort!.hex, true)}>Proceed</button>
+        </span>
+      </div>
     </EdgePanel>
   {/if}
 
@@ -1252,7 +1294,7 @@
     </div>
   {/if}
   {#if facingNatives}
-    <EdgePanel seat={facingNatives.seat} {viewport} inset={railDepth + target * 0.4} testid="policy-edge-{facingNatives.seat.id}">
+    <EdgePanel seat={facingNatives.seat} {viewport} inset={railDepth + target * 0.4} testid="policy-edge-{facingNatives.seat.id}" clear={tableRect}>
       <PolicyChooser seat={facingNatives.seat.id} tribe={facingNatives.tribe.id} warriors={facingNatives.tribe.warriors} attitude={facingNatives.tribe.attitude} regard={facingNatives.tribe.regard[facingNatives.seat.id] ?? 0} onchoose={(policy) => choosePolicy(facingNatives!.seat.id, policy)} />
     </EdgePanel>
   {/if}
@@ -1307,7 +1349,7 @@
     <CardFlight seat={f.seat} from={f.from} to={f.to} width={f.width} facing={f.facing} ms={CARD_FLIGHT.ms} delay={f.delay} hold={CARD_FLIGHT.hold} onland={() => landed(f)} />
   {/each}
   {#each waitingCards as w (w.seat)}
-    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} hold={CARD_TURN_HOLD} target={() => panelToTurnInto(w.seat)} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
+    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} auto={w.open} hold={CARD_TURN_HOLD} target={() => panelToTurnInto(w.seat)} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
   {/each}
 
   <!-- A seat's span: its share of the edge, less the gap at each end along the long edges and less a rail's depth at each end along the short ones, so the corners belong to the long edges' rails; an even number of pixels keeps the centred content on whole pixels. -->
@@ -1355,6 +1397,12 @@
               {#if explorer.location.kind === 'europe' && gameState.turn.phase === 'act' && publishable(gameState, seat.id as SeatId).length}
                 <button class="reorganise" data-testid="publish-{seat.id}" aria-label="Publish discoveries: choose the hexes on the map" aria-pressed={publishingSeat === seat.id} onclick={() => (publishingSeat = publishingSeat === seat.id ? null : seat.id)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z" /><path d="M15 3v4h4" /><path d="M8 12h8M8 16h8" /></svg>
+                </button>
+              {/if}
+              {#if canOutfitAgain(gameState, explorer)}
+                <!-- Back to the chart while the expedition is in port as bought (prompt 120). -->
+                <button class="reorganise" data-testid="outfit-again-{seat.id}" aria-label="Back to outfitting the expedition" aria-pressed={outfitAgain === seat.id} onclick={() => (outfitAgain = outfitAgain === seat.id ? null : seat.id)}>
+                  <Icon name="anchor" size="1.3em" />
                 </button>
               {/if}
               {#if gameState.turn.movement}
@@ -1805,6 +1853,15 @@
     font-size: calc(var(--target) * 0.3);
     font-weight: 700;
     cursor: pointer;
+  }
+  /* Two answers to a question asked at the edge (prompt 120): the way back in paper, the way on in the accent. */
+  .notice .choices {
+    justify-self: end;
+    display: inline-flex;
+    gap: var(--gap);
+  }
+  .carry-on.back {
+    background: var(--paper);
   }
   /* The dicecam's picture in the middle stands down while the board plays out a direction (prompt 68). */
   .dock-area {

@@ -16,9 +16,17 @@
     mount?: 'horses' | 'camels' | null;
     /** The sick of the expedition (the camp, prompt 76): the carrying is counted without them and they are carried. */
     sick?: Sickness;
+    /** The water rations that would be carried (outfitting, where none is drawn yet); the chart's own when not given. */
+    water?: number;
+    /** The id of the water count: `camp-water-{seat}` at the camp. */
+    waterTestid?: string;
   }
-  let { chart, seat, testid = 'chart-capacity', mount = null, sick }: Props = $props();
+  let { chart, seat, testid = 'chart-capacity', mount = null, sick, water, waterTestid = 'chart-water' }: Props = $props();
   const moves = $derived(movementOptions(chart, sick));
+  // Water is not cargo like the rest (prompt 120): it fills the room the goods leave, four units a ration, and is
+  // told apart from them, "170/180 +2" and the water's mark.
+  const carried = $derived(water ?? chart.water);
+  const goods = $derived(moves.load - 4 * chart.water);
   const sickNote = $derived(moves.halted ? `${moves.sickMen} sick: they cannot all be carried (an animal, two well bearers or a canoe seat each), so the expedition cannot move` : `${moves.sickMen} sick, carried: twenty units each overland, and a sick bearer carries nothing`);
   const overlandLabel = $derived(
     moves.halted
@@ -66,7 +74,8 @@
   data-halted={moves.halted}
 >
   <span class="stat" aria-label="{moves.people} {moves.people === 1 ? 'person' : 'people'}"><Icon name="people" size="1.1em" /> {moves.people}</span>
-  <span class="stat" aria-label="{moves.load} units to carry; {moves.overlandCarry ?? 0} carried overland"><Icon name="food" size="1.1em" /> {moves.load}/{moves.overlandCarry ?? 0}</span>
+  <span class="stat" data-testid="{testid}-goods-{seat}" data-goods={goods} aria-label="{goods} units of goods to carry; {moves.overlandCarry ?? 0} carried overland"><Icon name="food" size="1.1em" /> {goods}/{moves.overlandCarry ?? 0}</span>
+  <span class="stat water" data-testid="{waterTestid}-{seat}" data-count={carried} aria-label="{carried} water {carried === 1 ? 'ration' : 'rations'} beside the goods: as much as can be carried, four units each">+{carried} <Icon name="water" size="1.1em" /></span>
   {#if moves.explorerLoad > 0}
     <span class="stat own" data-testid="{testid}-explorer-{seat}" data-load={moves.explorerLoad} aria-label="The explorer carries {moves.explorerLoad} himself: an askari deserts each turn he does"><Icon name="explorer" size="1.1em" /> {moves.explorerLoad}</span>
   {/if}
@@ -94,6 +103,10 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3em;
+  }
+  /* The water belongs to the load before it. */
+  .stat.water {
+    margin-left: calc(var(--gap) * -0.5);
   }
   .mode {
     padding: 0.15em 0.45em;

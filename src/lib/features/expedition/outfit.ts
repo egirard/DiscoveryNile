@@ -2,7 +2,7 @@
 // sample expeditions for $1000 scaled to whatever budget the explorer has.
 import type { PortId } from '$features/map/manifest';
 import { canoeRate } from '$features/exploration/movement';
-import type { Sickness } from '$lib/game/state';
+import type { ExplorerState, GameState, Sickness } from '$lib/game/state';
 import { CAMEL_PORTS, EXPLORER_CARRY, HORSE_PORTS, ITEMS, NO_PURCHASES, PRICES, cost, load, mountedCarry, overlandCarry, people, type Chart, type Item, type Purchases } from './prices';
 
 /** The price list's names, for the chart's rows. */
@@ -158,3 +158,18 @@ export function outfitLike(kind: OutfitKind, budget: number, port: PortId): Purc
     p[best] += 1;
   }
 }
+
+/**
+ * Whether an expedition already outfitted may be outfitted again (PROMPTS.md, prompt 120): on its explorer's turn,
+ * before any step, still at the port it landed at and holding exactly what was bought there. Anything that changed
+ * the chart since (a meal, a cache, a man dismissed) closes the shop: the purchase stands.
+ */
+export function canOutfitAgain(state: GameState, e: ExplorerState): boolean {
+  const turn = state.turn;
+  if (!turn || turn.current !== e.seat || turn.phase !== 'act' || turn.moved) return false;
+  if (e.location.kind !== 'port' || !e.chart || !e.outfit) return false;
+  return ITEMS.every((item) => e.chart![item] === e.outfit!.bought[item]);
+}
+
+/** Nothing at all was bought: the explorer would set out alone and empty-handed. */
+export const nothingBought = (c: Chart): boolean => ITEMS.every((item) => c[item] === 0);

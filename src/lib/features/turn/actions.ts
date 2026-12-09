@@ -49,7 +49,7 @@ export function describeAction(event: GameEvent, before: GameState, after: GameS
     case 'expedition/outfitted': {
       const chart = explorer?.chart;
       const bought = chart ? ITEMS.filter((i) => chart[i] > 0).map((i) => `${chart[i]} ${ITEM_NAMES[i].toLowerCase()}${chart[i] === 1 ? '' : 's'}`) : [];
-      return `outfitted at ${explorer?.location.kind === 'port' ? portName(explorer.location.port) : 'the port'}: ${bought.join(', ') || 'nothing'}`;
+      return `outfitted ${before.explorers.find((x) => x.seat === seat)?.chart ? 'again ' : ''}at ${explorer?.location.kind === 'port' ? portName(explorer.location.port) : 'the port'}: ${bought.join(', ') || 'nothing'}`;
     }
     case 'expedition/moved': {
       const to = hexOf(after, seat);

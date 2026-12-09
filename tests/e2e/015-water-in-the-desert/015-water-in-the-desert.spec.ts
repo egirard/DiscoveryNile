@@ -28,7 +28,6 @@ async function outfit(page: Page, seat: string, purchases: Record<string, number
   await page.getByTestId(`chart-step-10-${seat}`).click();
   for (const [item, n] of Object.entries(purchases)) await tap(page, `buy-${item}-${seat}`, Math.floor(n / 10));
   await page.getByTestId(`confirm-outfit-${seat}`).click();
-  await page.getByTestId(`confirm-outfit-yes-${seat}`).click();
   await expect(page.getByTestId(`chart-summary-${seat}`)).toBeVisible();
 }
 
@@ -68,7 +67,10 @@ test.describe('015 - Water in the desert', () => {
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
           await expect(page.getByTestId('take-water-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('pour-water-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('water-auto-bottom-1')).toHaveText('as much as can be carried');
+          await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('aria-label', /as much as can be carried/);
+          await expect(page.getByTestId('reorganise-row-water-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('camp-capacity-goods-bottom-1')).toHaveAttribute('data-goods', '30'); // the water is told beside the goods, not among them (prompt 120): 30/150 +30
+          await expect(page.getByTestId('camp-water-bottom-1')).toHaveText(/^\+30/);
           await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-people', '13');
           await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '150'); // 30 rations and 30 water at four each: all the caravan carries (prompt 43)
           await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-carry', '150'); // nine bearers at 10, the tenth leading the three camels at 20 each
@@ -95,7 +97,6 @@ test.describe('015 - Water in the desert', () => {
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
           await expect(page.getByTestId('water-shed-bottom-1')).toHaveText('2 of 32 poured away for want of room: cache 8 units of goods and it is drawn again');
           await expect(page.getByTestId('water-shed-bottom-1')).toHaveAttribute('data-brought', '32');
-          await expect(page.getByTestId('water-auto-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveCount(0);
           const s = await state(page);
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!).toMatchObject({ waterShed: 2, chart: { water: 30, food: 30 } });
@@ -113,7 +114,8 @@ test.describe('015 - Water in the desert', () => {
         { spec: 'The panel shows 32 water with the plain note again and 10 food cached; nothing poured away', check: async () => {
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '32');
           await expect(page.getByTestId('water-shed-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('water-auto-bottom-1')).toHaveText('as much as can be carried');
+          await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('aria-label', /as much as can be carried/);
+          await expect(page.getByTestId('reorganise-row-water-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveAttribute('data-count', '10');
           const s = await state(page);
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!).toMatchObject({ waterShed: 0, chart: { water: 32, food: 20 } });

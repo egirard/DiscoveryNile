@@ -28,7 +28,6 @@ async function outfit(page: Page, seat: string, purchases: Record<string, number
   await page.getByTestId(`chart-step-10-${seat}`).click();
   for (const [item, n] of Object.entries(purchases)) await tap(page, `buy-${item}-${seat}`, Math.floor(n / 10));
   await page.getByTestId(`confirm-outfit-${seat}`).click();
-  await page.getByTestId(`confirm-outfit-yes-${seat}`).click();
   await expect(page.getByTestId(`chart-summary-${seat}`)).toBeVisible();
 }
 /**
@@ -348,9 +347,11 @@ test.describe('053 - The box beside the hex', () => {
     await answerAsks(page);
     await expect(page.getByTestId('policy-panel-bottom-1')).toBeVisible();
     await boxNext(page);
-    await expect(page.getByTestId('roll-box')).toHaveCount(0);
+    // The step's columns let go, the box asks how to approach the tribe (prompt 120, scenario 058).
+    await expect(page.getByTestId('roll-box-heading-0')).toHaveText('How to approach?');
     await page.getByTestId('policy-5-bottom-1').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Are they hostile?');
+    await boxNext(page); // the policy's column is let go
 
     await steps.step('hostile', {
       description: 'The tribe is met with a friendly approach, and three dice ask whether they are hostile: the box stands beside the hex where they are met, with the number to roll and what moves it',

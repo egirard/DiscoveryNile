@@ -27,7 +27,6 @@ async function outfit(page: Page, seat: string, purchases: Record<string, number
   await page.getByTestId(`chart-step-10-${seat}`).click();
   for (const [item, n] of Object.entries(purchases)) await tap(page, `buy-${item}-${seat}`, Math.floor(n / 10));
   await page.getByTestId(`confirm-outfit-${seat}`).click();
-  await page.getByTestId(`confirm-outfit-yes-${seat}`).click();
   await expect(page.getByTestId(`chart-summary-${seat}`)).toBeVisible();
 }
 /** What the table asks bottom-1 for now, the words before the hint. */

@@ -27,7 +27,7 @@ test.describe('007 - A turn in Europe', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'A turn in Europe',
-      'Each turn an explorer stays in Europe is played in a panel at the player\'s edge (prompt 105): the cards held lie in a single row with their worth in a circle at the bottom right. Expired free tickets are discarded; a hand above five is trimmed first, a tap a card; then one card is dealt face down at the end of the row. It turns up when tapped, or by itself after two seconds, and until then nothing on the table says what it is. With every card up the panel offers the ship (to sail) and the hourglass (to wait), and the hourglass ends the turn at a single tap.'
+      'Each turn an explorer stays in Europe is played in a panel at the player\'s edge (prompt 105): the cards held lie in a single row with their worth in a circle at the bottom left. Expired free tickets are discarded; a hand above five is trimmed first, a tap a card; then one card is dealt face down at the end of the row. It turns up when tapped, or by itself after two seconds, and until then nothing on the table says what it is. With every card up the panel offers the ship (to sail) and the hourglass (to wait), and the hourglass ends the turn at a single tap.'
     );
 
     // The two seconds are held so the scenario can look at the card lying face down; `card-flip:next` lets them pass.
@@ -97,7 +97,7 @@ test.describe('007 - A turn in Europe', () => {
           await expect(page.getByTestId(`europe-total-${first}`)).toHaveText(`$${all}`);
           await expect(page.getByTestId(`money-${first}`)).toHaveText(`$${all}`);
         } },
-        { spec: 'The ship and the hourglass stand in the panel, below the row, the circle to their right; the rail offers neither', check: async () => {
+        { spec: 'The ship and the hourglass stand in the panel, below the row at its right, the circle at the far left; the rail offers neither', check: async () => {
           const panel = page.getByTestId(`europe-turn-${first}`);
           await expect(panel.getByTestId(`sail-${first}`)).toBeVisible();
           await expect(panel.getByTestId(`end-turn-${first}`)).toHaveAttribute('data-icon', 'hourglass');
@@ -106,7 +106,8 @@ test.describe('007 - A turn in Europe', () => {
           const [r, w, t] = await Promise.all([row.boundingBox(), panel.getByTestId(`end-turn-${first}`).boundingBox(), page.getByTestId(`europe-total-${first}`).boundingBox()]);
           if (first === 'bottom-1') {
             expect(w!.y).toBeGreaterThanOrEqual(r!.y + r!.height - 1);
-            expect(t!.x).toBeGreaterThan(w!.x + w!.width);
+            expect(t!.x + t!.width).toBeLessThan(w!.x); // the worth at the far left, sail and wait at the right (prompt 120)
+            expect(Math.abs(t!.x - r!.x)).toBeLessThan(2);
             expect(t!.y + t!.height).toBeGreaterThanOrEqual(w!.y + w!.height - 1);
           }
         } }

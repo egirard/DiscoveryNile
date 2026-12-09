@@ -21,10 +21,12 @@
     target?: () => HTMLElement | null;
     /** Stop the turn at this moment of it (0 to 1) until a `card-turn:next` event on the window; null to turn in its own time. */
     hold?: number | null;
+    /** Turn over as soon as it has landed, without a tap: a hand dealt is not kept face down (prompt 120). */
+    auto?: boolean;
     /** The card has turned over: show it. */
     onturned: () => void;
   }
-  let { seat, at, width, facing, count, target, hold = null, onturned }: Props = $props();
+  let { seat, at, width, facing, count, target, auto = false, hold = null, onturned }: Props = $props();
   const height = $derived((width * 565) / 825);
   let turning = $state(false);
   /** The panel turned into: its centre on the page and its own size, and a copy of it for the card's hidden side. */
@@ -57,6 +59,7 @@
     node.appendChild(face);
   };
   onMount(() => {
+    if (auto) void turn();
     if (hold === null) return;
     addEventListener('card-turn:next', finish);
     return () => removeEventListener('card-turn:next', finish);

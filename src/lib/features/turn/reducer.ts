@@ -7,6 +7,7 @@ import { count, d6, dice, noting, shuffleWith } from '$lib/game/random';
 import { CARD_IDS, card, handValue, isCardId, type CardId } from '$features/cards/deck';
 import { BOARD, PORTS, type PortId } from '$features/map/manifest';
 import { ITEMS, availableAt, cost, type Purchases } from '$features/expedition/prices';
+import { canOutfitAgain } from '$features/expedition/outfit';
 import type { SeatId } from '$lib/tabletop/seats';
 import { dealDisaster, faceDisaster, inTheField, situationOf } from '$features/disasters/draw';
 import { oasisSearch, oasisSearchable, researchPending, standingHex, terrainOf } from '$features/exploration/reducer';
@@ -1060,7 +1061,10 @@ export function reduceTurn(state: GameState, event: GameEvent): GameState | stri
       if (seat !== state.turn.current) return `it is not ${seat}'s turn`;
       const explorer = currentExplorer(state)!;
       if (explorer.location.kind !== 'port') return 'the explorer is not at a port of entry';
-      if (explorer.chart) return 'the expedition is already outfitted';
+      // Outfitted already, the expedition may be outfitted again while it stands in the port just as it was bought (prompt 120).
+      const again = explorer.chart ? canOutfitAgain(state, explorer) : false;
+      if (explorer.chart && !again) return 'the expedition is already outfitted';
+      const budget = again ? explorer.outfit!.budget : explorer.money;
       const party = partyOf(state, explorer);
       if (party && party.leader !== explorer.seat) return 'a companion of a joint expedition does not outfit: its leader does';
       if (!purchases || typeof purchases !== 'object') return 'expedition/outfitted needs purchases';
@@ -1073,10 +1077,10 @@ export function reduceTurn(state: GameState, event: GameEvent): GameState | stri
         bought[item] = n;
       }
       const total = cost(bought);
-      if (total > explorer.money) return `the expedition costs $${total}; the budget is $${explorer.money}`;
+      if (total > budget) return `the expedition costs $${total}; the budget is $${budget}`;
       // Whatever is not spent on the expedition is lost (rules §5). Guides hired here call this hex home.
       const home = BOARD.ports[explorer.location.port].hex;
-      return replaceExplorer(state, { ...explorer, chart: { ...bought, water: 0, guideHomes: bought.guides > 0 ? { [home]: bought.guides } : {} }, money: 0 });
+      return replaceExplorer(state, { ...explorer, chart: { ...bought, water: 0, guideHomes: bought.guides > 0 ? { [home]: bought.guides } : {} }, money: 0, outfit: { budget, bought } });
     }
     default:
       return state;

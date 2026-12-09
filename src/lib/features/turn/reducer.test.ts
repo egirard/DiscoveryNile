@@ -243,11 +243,23 @@ describe('expedition/outfitted (rules §5)', () => {
     expect(reduce([...events, event('expedition/outfitted', { seat: first, purchases: { food: -1 } })]).diagnostics.at(-1)?.reason).toBe('bad count for food');
     expect(reduce([...events, event('expedition/outfitted', { seat: first, purchases: { food: 1.5 } })]).diagnostics.at(-1)?.reason).toBe('bad count for food');
   });
-  it('rejects outfitting out of turn, away from a port, or twice', () => {
-    const { events, first, second } = landed();
+  it('outfits again from the same budget while the expedition stands in port as bought (prompt 120)', () => {
+    const { events, first, budget } = landed();
+    const once = [...events, event('expedition/outfitted', { seat: first, purchases: { bearers: 4 } })];
+    const again = reduce([...once, event('expedition/outfitted', { seat: first, purchases: canoeExpedition })]);
+    expect(again.diagnostics).toEqual([]);
+    const e = again.explorers.find((x) => x.seat === first)!;
+    expect(e.chart).toMatchObject(canoeExpedition);
+    expect(e.outfit).toMatchObject({ budget, bought: canoeExpedition });
+    // The budget is the one the port was reached with, not what the first purchase left.
+    expect(reduce([...once, event('expedition/outfitted', { seat: first, purchases: { askaris: 30 } })]).diagnostics.at(-1)?.reason).toBe('the expedition costs $1500; the budget is $1100');
+    // A man dismissed, and the purchase stands.
+    const changed = reduce([...once, event('expedition/reorganised', { seat: first, action: 'dismiss', item: 'bearers', count: 1 }), event('expedition/outfitted', { seat: first, purchases: {} })]);
+    expect(changed.diagnostics.at(-1)?.reason).toBe('the expedition is already outfitted');
+  });
+  it('rejects outfitting out of turn or away from a port', () => {
+    const { events, second } = landed();
     expect(reduce([...events, event('expedition/outfitted', { seat: second, purchases: {} })]).diagnostics.at(-1)?.reason).toBe(`it is not ${second}'s turn`);
-    const twice = reduce([...events, event('expedition/outfitted', { seat: first, purchases: {} }), event('expedition/outfitted', { seat: first, purchases: {} })]);
-    expect(twice.diagnostics.at(-1)?.reason).toBe('the expedition is already outfitted');
     resetSequence();
     const inEurope = reduce([...twoPlayers(5), event('expedition/outfitted', { seat: 'bottom-1', purchases: {} })]);
     expect(inEurope.diagnostics.at(-1)?.reason).toBe('the explorer is not at a port of entry');

@@ -58,7 +58,6 @@ test.describe('011 - Rivers, oases and cataracts', () => {
     await page.getByTestId('chart-step-1-bottom-1').click();
     await tap(page, 'buy-bearers-bottom-1', 5);
     await page.getByTestId('confirm-outfit-bottom-1').click();
-    await page.getByTestId('confirm-outfit-yes-bottom-1').click();
     await stepWest(page, 'c24r12');
     await withLogOpen(page, 'bottom-1', async () => {
       await expect(page.getByTestId('roll-water-bottom-1').last()).toHaveAttribute('data-outcome', /is odd: no river$/);

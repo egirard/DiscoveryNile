@@ -1,6 +1,6 @@
 <script lang="ts">
   // The turn in Europe at the player's edge (PROMPTS.md, prompt 105). The hand lies in one row, its worth in a
-  // circle at the bottom right. Over the limit, a tap on a card discards it. The turn's card is dealt face down at
+  // circle at the bottom left, the controls to sail or wait at the right (prompt 120). Over the limit, a tap on a card discards it. The turn's card is dealt face down at
   // the end of the row and turns up at a tap (or by itself, the table's doing). With every card up the player
   // sails or waits: the hourglass ends the turn at one tap; the ship lists where the hand may sail, each port a
   // free ticket is held for and "Elsewhere" for the fare, and a name tapped here or a port on the map books it.
@@ -104,6 +104,7 @@
     </ul>
   {/if}
   <div class="foot">
+    <span class="total" data-testid="europe-total-{seat}" aria-label="The hand is worth ${total}">${total}</span>
     <span class="controls">
       {#if stage === 'ready'}
         {#if sail}
@@ -120,7 +121,6 @@
         </button>
       {/if}
     </span>
-    <span class="total" data-testid="europe-total-{seat}" aria-label="The hand is worth ${total}">${total}</span>
   </div>
 </div>
 
@@ -313,7 +313,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  /* The hand's worth, in a circle at the bottom right. */
+  /* The hand's worth, in a circle at the bottom left. */
   .total {
     min-width: calc(var(--target) * 1.5);
     height: calc(var(--target) * 1.5);

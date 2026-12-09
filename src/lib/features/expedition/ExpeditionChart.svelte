@@ -3,25 +3,28 @@
   // The port and three ready-made outfits (the rules' sample expeditions, scaled to the budget) at the
   // top; a named row per item with price and −/+ controls; a line that says how many people there are
   // and how the expedition could move (overland, by canoe, mounted); a ×1/×5/×10 step, the running
-  // budget, and a done control that turns into a confirmation in place (rules §5, §7.1).
+  // budget, and a done control, the explorer with a tick, that closes the chart at one tap (rules §5, §7.1; prompt 120).
   import { BOARD, type PortId } from '$features/map/manifest';
   import Icon from '$lib/ui/Icon.svelte';
   import { ITEMS, NO_PURCHASES, PRICES, availableAt, cost, type Item, type Purchases } from './prices';
   import { ITEM_NAMES, mountSoldAt, outfitLike, type OutfitKind } from './outfit';
   import MovementNotes from './MovementNotes.svelte';
+  import { waterToCarry } from '$features/rations/rations';
+  import { NO_SICKNESS } from '$lib/game/state';
 
   interface Props {
     seat: string;
     port: PortId;
     budget: number;
+    /** What was bought before, when the player has come back to the chart (prompt 120). */
+    bought?: Purchases | null;
     onconfirm: (purchases: Purchases) => void;
   }
-  let { seat, port, budget, onconfirm }: Props = $props();
+  let { seat, port, budget, bought = null, onconfirm }: Props = $props();
 
-  let purchases = $state<Purchases>({ ...NO_PURCHASES });
+  // svelte-ignore state_referenced_locally
+  let purchases = $state<Purchases>({ ...NO_PURCHASES, ...(bought ?? {}) });
   let step = $state<1 | 5 | 10>(1);
-  let confirming = $state(false);
-  let decide = $state<HTMLElement | null>(null);
 
   const STEPS = [1, 5, 10] as const;
   const spent = $derived(cost(purchases));
@@ -43,14 +46,9 @@
   function spendAll(kind: OutfitKind) {
     purchases = outfitLike(kind, budget, port);
   }
-  /** A tap anywhere but the confirmation itself takes the question back. */
-  function outside(event: PointerEvent) {
-    if (confirming && !(decide && event.target instanceof Node && decide.contains(event.target))) confirming = false;
-  }
-
+  /** The water the expedition as it stands would carry out of the port: the room its goods leave, four units a ration. */
+  const water = $derived(waterToCarry({ ...purchases, water: 0, guideHomes: {} }, NO_SICKNESS));
 </script>
-
-<svelte:document onpointerdown={outside} />
 
 <div class="chart" data-testid="expedition-chart-{seat}" data-port={port} role="group" aria-label="Outfit the expedition at {portName}">
   <div class="head">
@@ -75,7 +73,7 @@
       </div>
     {/each}
   </div>
-  <MovementNotes chart={{ ...purchases, water: 0, guideHomes: {} }} {seat} {mount} />
+  <MovementNotes chart={{ ...purchases, water: 0, guideHomes: {} }} {seat} {mount} {water} />
   <div class="footer">
     <span class="steps" role="group" aria-label="How many to buy or sell at a tap">
       {#each STEPS as n (n)}
@@ -83,16 +81,10 @@
       {/each}
     </span>
     <span class="budget" data-testid="chart-budget-{seat}" data-left={left} aria-label="Budget left">${left}</span>
-    <span class="decide" bind:this={decide}>
-      {#if confirming}
-        <button class="cancel" data-testid="confirm-outfit-no-{seat}" aria-label="Keep outfitting" onclick={() => (confirming = false)}>✕</button>
-        <button class="confirm sure" data-testid="confirm-outfit-yes-{seat}" aria-label="Confirm: set out with this expedition; ${left} unspent is lost" onclick={() => onconfirm(purchases)}>
-          <Icon name="explorer" /><span class="tick" aria-hidden="true">✓</span>
-        </button>
-      {:else}
-        <button class="confirm" data-testid="confirm-outfit-{seat}" aria-label="Done outfitting" onclick={() => (confirming = true)}><Icon name="explorer" /></button>
-      {/if}
-    </span>
+    <!-- Done, at one tap (prompt 120): the explorer with a tick. The chart can be come back to while the expedition is in port. -->
+    <button class="confirm" data-testid="confirm-outfit-{seat}" aria-label="Done outfitting{left > 0 ? `: $${left} unspent` : ''}; you can come back to it while in port" onclick={() => onconfirm(purchases)}>
+      <Icon name="explorer" /><span class="tick" aria-hidden="true">✓</span>
+    </button>
   </div>
 </div>
 
@@ -117,8 +109,7 @@
     margin-right: auto;
   }
   .outfits,
-  .steps,
-  .decide {
+  .steps {
     display: inline-flex;
     gap: calc(var(--gap) * 0.5);
   }

@@ -6,10 +6,13 @@
 // the next ask opens its own column beside it. The direction dice have their columns too (prompt 116), beside the
 // numbers the board lays around the hex, and the last result stays, dimmed, until the next takes its place.
 // Every ask of a turn thrown in a hex has its column (prompt 114): the hunt, the sick, a card's dice with the rest.
+// A meeting with natives opens with a column that is no die (prompt 120): how to approach them, in brief; and each
+// of its asks says how many they are.
 // This module is the pure part: the column an ask opens, and the column a change of the game answered.
 import type { GameState, RollRecord } from '$lib/game/state';
 import type { SeatId } from '$lib/tabletop/seats';
 import { allRecords } from '$lib/game/sources';
+import { count } from '$lib/game/random';
 import { capital, desertBeside, mixedRows, randomRows, terrainLookup, terrainName, type TableRow } from '$features/map/generate';
 import { answersOf, directionAsked, steppingInto } from '$features/map/reveal';
 import type { HexId } from '$features/map/hex';
@@ -47,6 +50,10 @@ export interface BoxColumn {
   result: string | null;
   /** No longer the news: the column is kept, dimmed, until the next result takes its place (prompt 116). */
   dim?: boolean;
+  /** The natives the ask is about, as they were met (prompt 120): "Tribe 3: 120 warriors". */
+  group?: string;
+  /** Not a die but a choice made at the player's edge (how to approach the natives): its rows are the choices, `rolled` the one made. */
+  choice?: true;
 }
 export interface Boxed {
   hex: HexId;
@@ -88,6 +95,36 @@ function hexOf(state: GameState): HexId | null {
   return at && 'hex' in at ? (at.hex as HexId) : null;
 }
 
+/** The asks of a meeting with natives (reaction.ts, negotiation.ts, aftermath.ts): each reminds the player how many they are (prompt 120). */
+const NATIVE_ASK = /^(Are they hostile|Do they attack|Surprised|Driven off|Do the askaris break|Do the natives break|Is the chief satisfied|3D6 added gives the gifts|Poison|Defeat|Escape|Price of|Preaching|Treatment)/;
+/** "Tribe 3: 120 warriors": the natives of a hex, as they stand in the game; null when none are known there. */
+export function groupAt(state: GameState, hex: HexId): string | null {
+  const id = state.map[hex]?.tribe;
+  const tribe = id != null ? state.tribes[id] : undefined;
+  return tribe ? `Tribe ${tribe.id}: ${count(tribe.warriors, 'warrior')}` : null;
+}
+
+/** The policies towards natives (rules §8.1), in brief: the box's reminder beside the full list at the player's edge. */
+export const APPROACHES = ['Defensive stand', 'Retreat', 'Show of force', 'Ignore them', 'Friendly approach'];
+export const APPROACH_ASK = 'How to approach?';
+
+/**
+ * The column for the choice of a policy towards the natives in the hex (prompt 120): no die, the five policies in
+ * brief with the size of the tribe, while the full list stands at the player's edge. With `chosen` it is the column
+ * as answered: the policy picked is marked like a die's row.
+ */
+export function approachColumn(state: GameState, chosen: number | null = null): Boxed | null {
+  const turn = state.turn;
+  if (!turn || turn.phase !== 'natives' || state.awaiting) return null;
+  const at = state.explorers.find((e) => e.seat === turn.current)?.location;
+  if (!at || at.kind !== 'hex') return null;
+  const hex = at.hex as HexId;
+  const group = groupAt(state, hex);
+  if (!group) return null;
+  const rows = APPROACHES.map((text, i) => ({ face: i + 1, text }));
+  return { hex, seat: turn.current as SeatId, column: { key: `approach:${hex}:${turn.round}:${turn.current}`, heading: APPROACH_ASK, hint: 'choose a policy at your edge', rows, count: 0, rolled: chosen === null ? null : [chosen], result: null, group, choice: true } };
+}
+
 /** The column the ask now standing opens, with the hex it stands beside; null for dice thrown in no hex. A direction die has its column too (prompt 116), what lies each way. */
 export function pendingColumn(state: GameState): Boxed | null {
   const held = state.awaiting;
@@ -103,7 +140,8 @@ export function pendingColumn(state: GameState): Boxed | null {
     else if (held.faces) rows = directionAsked(held) ? held.faces.map(directionRow) : held.faces.map((f, i) => ({ face: i + 1, text: verdict(f) }));
   }
   // The table's small print is its rows.
-  return { hex, seat: held.seat, column: { key: `${held.event.id}:${held.rolled.length}`, heading, hint: isTableAsk(heading) ? null : hint, rows, count: held.count, rolled: null, result: null } };
+  const group = NATIVE_ASK.test(heading) ? groupAt(state, hex) : null;
+  return { hex, seat: held.seat, column: { key: `${held.event.id}:${held.rolled.length}`, heading, hint: isTableAsk(heading) ? null : hint, rows, count: held.count, rolled: null, result: null, ...(group ? { group } : {}) } };
 }
 
 /**

@@ -5,7 +5,7 @@ import { created, event, resetSequence } from '$lib/game/test-fixtures';
 import { card } from '$features/cards/deck';
 import { moveTargets } from '$features/exploration/reducer';
 import type { GameEvent } from '$lib/game/events';
-import { answeredColumn, invalidDirections, pendingColumn } from './roll-box';
+import { answeredColumn, approachColumn, invalidDirections, pendingColumn } from './roll-box';
 
 beforeEach(resetSequence);
 
@@ -96,5 +96,45 @@ describe('every ask of a turn thrown in a hex (prompt 114)', () => {
     expect(box.column.rows!.map((r) => r.face)).toEqual([1, 2, 3, 4, 5, 6]);
     const fed = reduce([...events, event('turn/ended', { seat: 'bottom-1' }), roll([3])]);
     expect(answeredColumn(evening, fed)!.column).toMatchObject({ heading: 'Hunt: Roll a D6', rolled: [3] });
+  });
+});
+
+describe('a meeting with natives in the box (prompt 120)', () => {
+  // Seed 18 (policy.test.ts, scenario 016): the step into c24r12 finds tribe 1 of 12 warriors.
+  const SCRIPT = { main: [6, 6, 6, 6, 1, 1, 1, 1, 6, 2, 1], natives: [1, 2, 3, 4, 5], hunting: [6, 6] };
+  function met(): GameEvent[] {
+    const base = [created('ABCDE', LAYOUT, 18, SCRIPT), ...seatAndCommission('bottom-1'), ...seatAndCommission('top-1'), event('game/started', {})];
+    const ticket = reduce(base).explorers[0].hand.find((id) => card(id).donation.kind === 'ticket' && (card(id).donation as { port: string }).port === 'mombasa')!;
+    let events = [...base, event('voyage/booked', { seat: 'bottom-1', port: 'mombasa', ticketCardId: ticket }), event('turn/ended', { seat: 'bottom-1' })];
+    for (let i = 0; i < 2; i++) {
+      const s = reduce(events);
+      const top = s.explorers.find((e) => e.seat === 'top-1')!;
+      events = [...events, ...(s.turn!.phase === 'discard' ? [event('cards/discarded', { seat: 'top-1', cardIds: [top.hand[0]] })] : []), event('turn/ended', { seat: 'top-1' })];
+    }
+    return [...events, event('expedition/outfitted', { seat: 'bottom-1', purchases: { askaris: 5, bearers: 6, food: 60 } }), event('expedition/moved', { seat: 'bottom-1', path: ['c24r12'] })];
+  }
+  it('opens with no die at all: how to approach, the five policies in brief and how many the natives are', () => {
+    const s = reduce(met());
+    expect(s.turn!.phase).toBe('natives');
+    expect(pendingColumn(s)).toBeNull();
+    const box = approachColumn(s)!;
+    expect(box).toMatchObject({ hex: 'c24r12', seat: 'bottom-1' });
+    expect(box.column).toMatchObject({ heading: 'How to approach?', group: 'Tribe 1: 12 warriors', choice: true, rolled: null });
+    expect(box.column.rows!.map((r) => `${r.face} ${r.text}`)).toEqual(['1 Defensive stand', '2 Retreat', '3 Show of force', '4 Ignore them', '5 Friendly approach']);
+    // The policy picked answers the column like a die's row.
+    expect(approachColumn(s, 3)!.column.rolled).toEqual([3]);
+    // No natives to approach, no column.
+    expect(approachColumn(reduce(stepping()))).toBeNull();
+  });
+  it('each of its dice says how many they are: are they hostile, and whatever follows', () => {
+    const events = [...met(), event('dice/physical', { on: true }), event('natives/policy', { seat: 'bottom-1', policy: 3 })];
+    const s = reduce(events);
+    expect(s.diagnostics).toEqual([]);
+    const box = pendingColumn(s)!;
+    expect(box.column.heading).toMatch(/^Are they hostile\?/);
+    expect(box.column.group).toBe('Tribe 1: 12 warriors');
+    expect(approachColumn(s)).toBeNull();
+    // An ask that is not about natives has no such line.
+    expect(pendingColumn(reduce(stepping()))!.column.group).toBeUndefined();
   });
 });

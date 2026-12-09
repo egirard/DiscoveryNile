@@ -67,7 +67,6 @@ test.describe('036 - The log', () => {
     await page.getByTestId('chart-step-1-bottom-1').click();
     await tap(page, 'buy-bearers-bottom-1', 5);
     await page.getByTestId('confirm-outfit-bottom-1').click();
-    await page.getByTestId('confirm-outfit-yes-bottom-1').click();
     await expect(page.getByTestId('chart-summary-bottom-1')).toBeVisible();
 
     await steps.step('latest-line-at-the-rail', {

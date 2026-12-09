@@ -27,7 +27,6 @@ async function outfit(page: Page, seat: string, purchases: Record<string, number
   await page.getByTestId(`chart-step-10-${seat}`).click();
   for (const [item, n] of Object.entries(purchases)) await tap(page, `buy-${item}-${seat}`, Math.floor(n / 10));
   await page.getByTestId(`confirm-outfit-${seat}`).click();
-  await page.getByTestId(`confirm-outfit-yes-${seat}`).click();
   await expect(page.getByTestId(`chart-summary-${seat}`)).toBeVisible();
 }
 
@@ -78,6 +77,12 @@ test.describe('016 - Natives discovered and the explorer\'s policy', () => {
           expect(s.turn).toMatchObject({ phase: 'natives', policy: null });
           expect(s.tribes).toEqual({ 1: { id: 1, hex: 'c24r12', warriors: 12, attitude: 0, pending: null, negotiatedBy: [], regard: {}, preachedBy: [], treatedBy: [], defeatedBy: [] } });
           expect(s.diagnostics).toEqual([]);
+        } },
+        { spec: 'The box beside the hex asks how to approach, in brief, and says how many they are (prompt 120)', check: async () => {
+          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-hex', 'c24r12');
+          await expect(page.getByTestId('roll-box-heading-0')).toHaveText('How to approach?');
+          await expect(page.getByTestId('roll-box-group-0')).toHaveText('Tribe 1: 12 warriors');
+          await expect(page.getByTestId('roll-row-0-2')).toHaveText(/^2\s*Retreat\s*$/);
         } }
       ]
     });

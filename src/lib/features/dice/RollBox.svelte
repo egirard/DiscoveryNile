@@ -165,6 +165,7 @@
       class:gliding
       data-testid="roll-box-col-{i}"
       data-ask={c.heading}
+      data-choice={Boolean(c.choice)}
       data-rolled={c.rolled?.join(',') ?? ''}
       data-live={c.rolled === null}
       data-blank={c.rolled === null && stage === 'slid'}
@@ -172,6 +173,7 @@
       style={c.rolled !== null && shift ? `transform: translateX(${shift}px)` : undefined}
     >
       <p class="heading" class:past={past(i)} data-testid="roll-box-heading-{i}">{c.heading}</p>
+      {#if c.group}<p class="group" data-testid="roll-box-group-{i}">{c.group}</p>{/if}
       {#if c.hint}<p class="hint" data-testid="roll-box-hint-{i}">{c.hint}</p>{/if}
       {#if c.rows}
         <ol>
@@ -184,7 +186,7 @@
           {/each}
         </ol>
       {/if}
-      {#if c.rolled && (!c.rows || c.result === null)}
+      {#if c.rolled && !c.choice && (!c.rows || c.result === null)}
         <p class="thrown" data-testid="roll-box-dice-{i}">{#each c.rolled as v, n (n)}<span class="face">{v}</span>{/each}</p>
       {/if}
       {#if c.rolled && c.result && !c.rows}
@@ -261,6 +263,11 @@
     .column.aside.gliding {
       transition: none;
     }
+  }
+  /* The natives the ask is about (prompt 120): how many they are, plain under the title. */
+  .group {
+    margin: 0 0 calc(var(--gap) * 0.3);
+    font-weight: 700;
   }
   .hint {
     margin: 0 0 calc(var(--gap) * 0.4);

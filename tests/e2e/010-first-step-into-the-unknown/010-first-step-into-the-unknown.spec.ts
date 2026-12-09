@@ -49,7 +49,6 @@ test.describe('010 - First step into the unknown', () => {
     await tap(page, 'buy-bearers-bottom-1', 5);
     await expect(page.getByTestId('chart-budget-bottom-1')).toHaveText(/^\$\d+$/);
     await page.getByTestId('confirm-outfit-bottom-1').click();
-    await page.getByTestId('confirm-outfit-yes-bottom-1').click();
     await expect(page.getByTestId('chart-summary-bottom-1')).toBeVisible();
 
     await steps.step('targets-shown', {

@@ -3,7 +3,7 @@ import type { Asked, RngState, Stream } from './random';
 import type { GameEvent } from './events';
 import type { CardId } from '$features/cards/deck';
 import type { PortId } from '$features/map/manifest';
-import type { Chart, Item } from '$features/expedition/prices';
+import type { Chart, Item, Purchases } from '$features/expedition/prices';
 import type { HexId } from '$features/map/hex';
 import type { Terrain } from '$features/map/manifest';
 import type { Modifier, Roll } from '$features/map/generate';
@@ -62,6 +62,8 @@ export interface ExplorerState {
   money: number;
   /** The Expedition Organization Chart, once outfitted at a port. */
   chart: Chart | null;
+  /** What the outfitting bought and the budget it was bought from (PROMPTS.md, prompt 120): while the expedition stands in its port just as bought, it may be outfitted again. */
+  outfit?: { budget: number; bought: Purchases };
   /** The end-of-turn hunt and meal (rules §11), shown at the rail until the explorer's next turn. */
   lastMeal: RollRecord | null;
   /** Hexes this explorer has passed through (plus the port of entry): "known" for movement and lost checks. */

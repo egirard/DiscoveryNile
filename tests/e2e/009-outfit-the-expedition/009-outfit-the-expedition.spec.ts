@@ -28,7 +28,7 @@ test.describe('009 - Outfit the expedition', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Outfit the expedition',
-      'Landed at a port of entry, the current seat sees the Expedition Organization Chart as a panel at its edge, headed by the port: every item of the price list by name with −/+ controls, a ×1/×5/×10 step, the running budget, and a line that counts the people and says how the expedition could move (overland, by canoe at one to four hexes with a cataract mark when eight bearers can portage, mounted). Horses are sold only at the Cape ports and camels only at Khartoum. Three buttons spend the whole budget on the rules\' sample expeditions. Done turns into a confirmation in place, which a tap anywhere else takes back; confirming forfeits the unspent money and the rail shows what the expedition has.'
+      'Landed at a port of entry, the current seat sees the Expedition Organization Chart as a panel at its edge, headed by the port: every item of the price list by name with −/+ controls, a ×1/×5/×10 step, the running budget, and a line that counts the people and says how the expedition could move (overland, by canoe at one to four hexes with a cataract mark when eight bearers can portage, mounted). Horses are sold only at the Cape ports and camels only at Khartoum. Three buttons spend the whole budget on the rules\' sample expeditions. Water is told apart from the cargo: the goods against what is carried, and the rations of water the room left would take. Done, the explorer with a tick, closes the chart at one tap and the rail shows what the expedition has; while the expedition stands in port as bought, an anchor at the rail leads back to the chart, to buy and sell again from the same budget (prompt 120). What is unspent when the expedition leaves is lost.'
     );
 
     // Seed 5: the first player (bottom-1) holds $1100 and a free ticket to Port Elizabeth.
@@ -137,34 +137,45 @@ test.describe('009 - Outfit the expedition', () => {
       ]
     });
 
-    const doneBox = (await page.getByTestId('confirm-outfit-bottom-1').boundingBox())!;
     await page.getByTestId('confirm-outfit-bottom-1').click();
 
-    await steps.step('done-asks-to-confirm', {
-      description: 'Tapping done turns it into a confirmation in its place, a checkmark over the explorer, with a cancel to its left',
+    await steps.step('done-at-one-tap', {
+      description: 'Done is the explorer with a tick, and one tap of it closes the chart: no second question (prompt 120). The expedition is recorded as bought, $100 unspent, and an anchor at the rail leads back to the chart while the expedition is in port',
       verifications: [
-        { spec: 'The confirmation stands where done was and the cancel is to its left', check: async () => {
-          await expect(page.getByTestId('confirm-outfit-bottom-1')).toHaveCount(0);
-          const yes = (await page.getByTestId('confirm-outfit-yes-bottom-1').boundingBox())!;
-          expect(Math.round(yes.x)).toBe(Math.round(doneBox.x));
-          expect(Math.round(yes.y)).toBe(Math.round(doneBox.y));
-          const no = (await page.getByTestId('confirm-outfit-no-bottom-1').boundingBox())!;
-          expect(no.x + no.width).toBeLessThanOrEqual(yes.x);
+        { spec: 'The chart is closed and the expedition recorded as it was bought', check: async () => {
+          await expect(page.getByTestId('outfit-panel-bottom-1')).toHaveCount(0);
+          const e = (await state(page)).explorers.find((x) => x.seat === 'bottom-1')!;
+          expect(e.chart).toMatchObject({ canoes: 2, bearers: 16, guides: 1, askaris: 6, muskets: 4, gifts: 50, food: 125 });
+          expect(e.outfit).toMatchObject({ budget: 1100 });
         } },
-        { spec: 'Nothing has been recorded yet', check: async () => {
-          expect((await state(page)).explorers.find((x) => x.seat === 'bottom-1')!.chart).toBeNull();
+        { spec: 'The way back to the chart is at the rail', check: async () => {
+          await expect(page.getByTestId('outfit-again-bottom-1')).toBeVisible();
+          await expect(page.getByTestId('outfit-again-bottom-1')).toHaveAttribute('aria-label', 'Back to outfitting the expedition');
         } }
       ]
     });
 
-    // A tap anywhere else (here, the port's name) takes the question back; then the horse outfit replaces everything.
-    await page.getByTestId('outfit-port-bottom-1').click();
-    await expect(page.getByTestId('confirm-outfit-yes-bottom-1')).toHaveCount(0);
-    await expect(page.getByTestId('confirm-outfit-bottom-1')).toBeVisible();
+    await page.getByTestId('outfit-again-bottom-1').click();
+
+    await steps.step('back-to-outfitting', {
+      description: 'The anchor is tapped: the chart is back as it was left, every count and the $100 unspent, to buy and sell again from the same $1100',
+      verifications: [
+        { spec: 'The chart shows what was bought and the budget it leaves', check: async () => {
+          await expect(page.getByTestId('outfit-panel-bottom-1')).toBeVisible();
+          await expectCounts(page, 'bottom-1', { canoes: 2, bearers: 16, guides: 1, askaris: 6, muskets: 4, gifts: 50, food: 125, horses: 0, camels: 0 });
+          await expect(page.getByTestId('chart-budget-bottom-1')).toHaveText('$100');
+        } },
+        { spec: 'Done carries its tick, and says the chart can be come back to', check: async () => {
+          await expect(page.getByTestId('confirm-outfit-bottom-1')).toContainText('✓');
+          await expect(page.getByTestId('confirm-outfit-bottom-1')).toHaveAttribute('aria-label', 'Done outfitting: $100 unspent; you can come back to it while in port');
+        } }
+      ]
+    });
+
     await page.getByTestId('outfit-like-mounted-bottom-1').click();
 
     await steps.step('mounted-outfit', {
-      description: 'A tap on the port name took the confirmation back; the horse outfit then spends the whole $1100 like the rules\' mounted sample: 13 horses for 8 people, who ride',
+      description: 'The horse outfit replaces everything and spends the whole $1100 like the rules\' mounted sample: 13 horses for 8 people, who ride',
       verifications: [
         { spec: 'The mounted sample scaled to the budget: 13 horses, 4 askaris, a guide, 2 bearers, a musket, 24 gifts, 61 rations; nothing left', check: async () => {
           await expectCounts(page, 'bottom-1', MOUNTED_OUTFIT);
@@ -179,6 +190,11 @@ test.describe('009 - Outfit the expedition', () => {
           await expect(page.getByTestId('mode-mounted-bottom-1')).toHaveAttribute('data-ok', 'true');
           await expect(page.getByTestId('mode-canoe-bottom-1')).toHaveAttribute('data-ok', 'false');
           await expect(page.getByTestId('confirm-outfit-bottom-1')).toBeVisible();
+        } },
+        { spec: 'Water is not counted with the cargo (prompt 120): 86 units of goods against what is carried, and beside it the 13 rations of water the room left on the horses would take, four units each', check: async () => {
+          await expect(page.getByTestId('chart-capacity-goods-bottom-1')).toHaveAttribute('data-goods', '86');
+          await expect(page.getByTestId('chart-water-bottom-1')).toHaveAttribute('data-count', '13');
+          await expect(page.getByTestId('chart-water-bottom-1')).toHaveText(/^\+13/);
         } }
       ]
     });
@@ -204,8 +220,6 @@ test.describe('009 - Outfit the expedition', () => {
     });
 
     await page.getByTestId('confirm-outfit-bottom-1').click();
-    await expect(page.getByTestId('confirm-outfit-yes-bottom-1')).toBeVisible();
-    await page.getByTestId('confirm-outfit-yes-bottom-1').click();
 
     await steps.step('confirmed', {
       description: 'The expedition is set: the panel is gone, the budget is spent to the dollar, and the rail lists what the expedition has',

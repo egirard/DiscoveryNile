@@ -757,3 +757,27 @@ actually, I'm okay with the terrain listing... please put it back
 after the rhino is killed, we can stop rolling
 
 `Outcome: the shooting at a disaster card's animals stops once the kills that matter are made: one for the rhino (each charge) and the single crocodile, four for the four crocodiles and the hippos, twelve for the baboons, as many raiders as there are animals to steal. No die is asked for, or thrown by the table, at an animal already dead; the log lists only the dice thrown. Scenario 051 (G-226).`
+
+## 120. 2026-12-09
+
+when dealing out cards, only the new card should be face down;  also for a card display let's move the white cash count to the far left and leave the sail and wait on the right; please add a warning if the player moves out of port without outfitting their expedition (as a popup with a cancel and proceed option); on the outfitting and caching dialogs don't show the water as regular cargo, but instead say something like 170/180 +2 <water icon>; the done outfitting icon should have a checkmark symbol so the players will know what it means; checking done should close the dialog instead of prompting for confirmation; there should be a way to return to the outfitting dialog while in port; please add a brief "how to approach" in the on-map box, along whith the full dialog by the player; the other steps of native encounter (are they hostile, do they attack, etc) should also show up on the on-screen box... for all of these we should remind the player of the size of the group
+
+`Outcome: (1) Read as the deal that starts the game: a hand dealt turns over by itself as it lands, only the first turn's draw lies face down (scenario 059, G-227). (2) In the Europe panel the hand's worth is at the far left of the foot, sail and wait at the right. (3) A step out of port with nothing bought is asked about first, "Leave Mombasa with nothing?" with Cancel and Proceed (scenario 057, G-229). (4) The chart and the camp count the goods without the water, then "+N" and the water's mark; the camp has no water row unless there is water to pour or water lost (scenarios 009, 015, G-230). (5, 6) Done is the explorer with a tick and closes the chart at one tap. (7) An anchor at the rail opens the chart again while the expedition stands in port as bought (scenario 009, G-228). (8) The box beside the hex opens a meeting with natives with "How to approach?", the five policies in brief, the full list staying at the edge. (9) Every die of the meeting was already in the box; each now says "Tribe N: W warriors" under its title, and the policy panel makes way for the dice (scenario 058, G-231).`
+
+## 121. 2026-12-09
+
+The river I'm exploring ended too quickly - please check attached run to review the logs.
+
+`Outcome: answered from the capture of game LIVBV, no change made. The Cunene (10 to drain) was carried into c8r24 under the Drainage Basin Rule (its first branch ended, the second came from direction 3), then c8r25 came up desert. A river crosses desert only to or from explored neighbours (rules, Mapping Rivers), no water lay beside c8r25, so there was nowhere for it to come from and it rose there whatever the die: "the Cunene drains 4 of 10 hexes, but there is nowhere for it to come from". The rules as recorded were followed; whether the Drainage Basin Rule should override the desert rule is left to the maintainer.`
+
+## 122. 2026-12-09
+
+please give the full text of the "desert rule" from the rulebook
+
+`Outcome: quoted from the vendored rulebook (docs/rules-reference/source-of-the-nile-rules.md, Mapping Rivers, "Oasis Finding"): "Desert hexes only have rivers running through them to or from adjacent, previously-explored hexes." No change made.`
+
+## 123. 2026-12-09
+
+the second reading is correct... the river should continue (to an unexplored hex)
+
+`Outcome: pending`

@@ -83,7 +83,6 @@ test.describe('screen mockups', () => {
       await page.getByTestId('chart-step-10-bottom-1').click();
       await tap(page, 'buy-food-bottom-1', 2);
       await page.getByTestId('confirm-outfit-bottom-1').click();
-      await page.getByTestId('confirm-outfit-yes-bottom-1').click();
       await expect(page.getByTestId('chart-summary-bottom-1')).toBeVisible();
       await expect(page.locator('[data-testid^="move-target-"]').first()).toBeVisible();
       await shoot('game');

@@ -58,7 +58,7 @@
     <button class="step" data-testid="reorganise-step-{seat}" aria-label="{step} at a time; tap to switch" aria-pressed={step === 10} onclick={() => (step = step === 1 ? 10 : 1)}>×{step}</button>
     <button class="close" data-testid="reorganise-close-{seat}" aria-label="Close" onclick={onclose}>×</button>
   </div>
-  <MovementNotes {chart} {seat} {sick} testid="camp-capacity" />
+  <MovementNotes {chart} {seat} {sick} testid="camp-capacity" waterTestid="camp-water" />
   {#if open}
     <div class="row heads" class:cached={open}>
       <span class="col-head expedition">expedition</span>
@@ -100,24 +100,24 @@
       {/if}
     </div>
   {/each}
-  <div class="row water" class:cached={open} data-testid="reorganise-row-water-{seat}" data-available={waterHere}>
-    <span class="icon" aria-label="water"><Icon name="water" /></span>
-    <span class="have" data-testid="camp-water-{seat}" data-count={chart.water}>{chart.water}</span>
-    {#if waterHere && waterShed > 0}
-      <!-- Water went for want of room (prompt 61): what was brought, and what to cache or dismiss to carry it all again. -->
-      <span class="note" data-testid="water-shed-{seat}" data-shed={waterShed} data-brought={chart.water + waterShed}>{waterShed} of {chart.water + waterShed} poured away for want of room: cache {4 * waterShed} units of goods and it is drawn again</span>
-    {:else if waterHere}
-      <!-- Water is carried of itself wherever there is water (prompt 60): as much as the carriers have room for. -->
-      <span class="note" data-testid="water-auto-{seat}">as much as can be carried</span>
-    {:else}
-      <span class="note" data-testid="no-water-{seat}">no water here</span>
-      {#if chart.water > 0}
-        <span class="water-controls" data-testid="water-controls-{seat}">
-          <button data-testid="pour-water-{seat}" aria-label="Pour out {Math.min(waterStep, chart.water)} water rations" onclick={() => onwater(-Math.min(waterStep, chart.water))}>−{Math.min(waterStep, chart.water)}</button>
-        </span>
+  <!-- Water is not a row of cargo (prompt 120): its count stands with the load above. A line of its own only when
+       there is something to say or do: water poured away for want of room, or water to pour out in a dry desert. -->
+  {#if !waterHere || waterShed > 0}
+    <div class="row water" class:cached={open} data-testid="reorganise-row-water-{seat}" data-available={waterHere}>
+      <span class="icon" aria-label="water"><Icon name="water" /></span>
+      {#if waterHere}
+        <!-- Water went for want of room (prompt 61): what was brought, and what to cache or dismiss to carry it all again. -->
+        <span class="note" data-testid="water-shed-{seat}" data-shed={waterShed} data-brought={chart.water + waterShed}>{waterShed} of {chart.water + waterShed} poured away for want of room: cache {4 * waterShed} units of goods and it is drawn again</span>
+      {:else}
+        <span class="note" data-testid="no-water-{seat}">no water here</span>
+        {#if chart.water > 0}
+          <span class="water-controls" data-testid="water-controls-{seat}">
+            <button data-testid="pour-water-{seat}" aria-label="Pour out {Math.min(waterStep, chart.water)} water rations" onclick={() => onwater(-Math.min(waterStep, chart.water))}>−{Math.min(waterStep, chart.water)}</button>
+          </span>
+        {/if}
       {/if}
-    {/if}
-  </div>
+    </div>
+  {/if}
   {#each listedCaches as c (c.id)}
     <div class="row cache" data-testid="cache-row-{c.id}-{seat}" data-open={c.round === round} data-owner={c.seat}>
       <span class="icon" aria-label="Cache {c.id}"><Icon name="cache" /></span>
@@ -164,11 +164,9 @@
   .row.cache {
     grid-template-columns: var(--target) 1fr auto;
   }
-  .row.water {
-    grid-template-columns: var(--target) calc(var(--target) * 0.8) 1fr;
-  }
+  .row.water,
   .row.water.cached {
-    grid-template-columns: var(--target) calc(var(--target) * 0.8) 2fr var(--target) calc(var(--target) * 1.9);
+    grid-template-columns: var(--target) 1fr auto;
   }
   .heads {
     font-size: calc(var(--target) * 0.22);
