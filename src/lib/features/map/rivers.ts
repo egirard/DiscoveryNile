@@ -83,10 +83,17 @@ export function printedCourse(id: HexId): RiverCourse | null {
 }
 
 /**
+ * A step taken (its event made) before this moment maps rivers in desert by the first reading of the rule, a river
+ * there connecting only to explored hexes (prompt 123, G-232): a game in play is replayed from its events, and the
+ * dice already thrown for those steps were thrown for that reading. 2026-12-09 18:40 UTC.
+ */
+export const DESERT_RIVERS_FROM = 1_796_841_600_000;
+
+/**
  * Resolve the water features of `id` after its basic terrain is known. `know` describes the
  * neighbours. `seat` is unused here but kept for symmetry with the reducer.
  */
-export function resolveWater(rng: RngState, id: HexId, terrain: Terrain, know: Knowledge, peaks: readonly number[] = [], falls: readonly number[] = []): { rng: RngState; result: RiverResult } {
+export function resolveWater(rng: RngState, id: HexId, terrain: Terrain, know: Knowledge, peaks: readonly number[] = [], falls: readonly number[] = [], desertBars = false): { rng: RngState; result: RiverResult } {
   const rolls: Roll[] = [];
   const notes: string[] = [];
   const roll = (label: string, ask: DiceAsk = { what: `Roll a D6 for ${label}`, label }) => {
@@ -136,7 +143,12 @@ export function resolveWater(rng: RngState, id: HexId, terrain: Terrain, know: K
   const candidate = (d: Direction): boolean => {
     const n = nb(d);
     if (!n) return false;
-    if (!n.mapped) return terrain !== 'desert'; // rivers cross desert only to explored neighbours
+    // Unexplored country may take the river, in desert as anywhere (prompt 123). "Desert hexes only have rivers
+    // running through them to or from adjacent, previously-explored hexes" (Rules: Oasis Finding) says a desert hex
+    // has a river only when one already reaches it from an explored hex, which is the case wherever this is asked:
+    // no river rises in desert (a source there is an oasis), but one that has come this far carries on.
+    // `desertBars` is the first reading, kept for the steps taken under it (DESERT_RIVERS_FROM): their dice were thrown for it.
+    if (!n.mapped) return !(desertBars && terrain === 'desert');
     // Not the water the river already runs to or from here: that would have it flow uphill.
     return isWater(n.terrain) && !outflows.includes(d) && !inflows.includes(d) && !n.needsContinuation && !n.spills;
   };

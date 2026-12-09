@@ -780,4 +780,4 @@ please give the full text of the "desert rule" from the rulebook
 
 the second reading is correct... the river should continue (to an unexplored hex)
 
-`Outcome: pending`
+`Outcome: a river that reaches a desert hex from explored country now carries on into unexplored country as in any terrain, so the Drainage Basin Rule keeps it going there too; a river flowing into such a hex no longer makes it a salt lake. No river rises in desert, as before (a source is an oasis). rivers.ts; rules.md; G-232. The reading applies to steps taken from 2026-12-09 18:40 UTC on (`DESERT_RIVERS_FROM`): a game in play is replayed from its events, and replaying game LIVBV under the new reading alone sent its dice astray from round 21, so hexes mapped before keep the rivers they were given; the Cunene's end at c8r25 stands.`

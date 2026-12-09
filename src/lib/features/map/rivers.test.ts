@@ -109,11 +109,15 @@ describe('case 2: a river flows into the new hex', () => {
     expect(r.result.terrain).toBe('lake');
     expect(r.result.river).toBeNull();
   });
-  it('in desert only explored water can take the river', () => {
-    const r = resolveWater(rngFromSeed(1), H, 'desert', knowing({ 5: flowingIn(5) }));
-    expect(r.result.terrain).toBe('lake'); // every other neighbour is unexplored: no exit from desert
+  it('a river that reaches a desert hex carries on into unexplored country, as anywhere (prompt 123)', () => {
+    // Every other neighbour unexplored: the river flows on that way, and the desert is no salt lake.
+    const r = resolveWater(rngFromSeed(seedFor([2, 6])), H, 'desert', knowing({ 5: flowingIn(5) }));
+    expect(r.result.terrain).toBe('desert');
+    expect(r.result.river).toMatchObject({ in: [5], out: 2, source: false });
     const r2 = resolveWater(rngFromSeed(seedFor([2])), H, 'desert', knowing({ 5: flowingIn(5), 2: mapped('lake') }));
     expect(r2.result.river).toMatchObject({ in: [5], out: 2 });
+    // A step taken under the first reading keeps it: no way out of desert but explored water, so a salt lake.
+    expect(resolveWater(rngFromSeed(1), H, 'desert', knowing({ 5: flowingIn(5) }), [], [], true).result.terrain).toBe('lake');
   });
 });
 
@@ -178,6 +182,12 @@ describe('the Drainage Basin Rule in a new hex (Rules: Drainage Basin Rule; prom
     expect(r.result.river).toMatchObject({ in: [5], out: 4, source: false });
     expect(r.result.rolls.map((x) => x.value).slice(0, 3)).toEqual([2, 2, 5]);
     expect(r.result.notes[0]).toBe('the Congo drains 4 of 25 hexes, so the river may not rise here and branches: the first branch ends (nothing in direction 2), the second comes from the unexplored hex in direction 5 (not 2)');
+  });
+  it('in desert too it may not end short of the number: the hex of prompts 121 and 123, the Cunene at 4 of 10', () => {
+    // First branch a 1 (mapped land: it ends); the second a 3, unexplored country: the river comes from there.
+    const r = resolveWater(rngFromSeed(seedFor([1, 3, 6])), H, 'desert', knowing({ 4: { ...downstream(3, 10), basin: { name: 'Cunene', need: 10, have: 3 } }, 1: land }));
+    expect(r.result.river).toMatchObject({ in: [3], out: 4, source: false });
+    expect(r.result.notes[0]).toBe('the Cunene drains 4 of 10 hexes, so the river may not rise here and branches: the first branch ends (nothing in direction 1), the second comes from the unexplored hex in direction 3');
   });
   it('two branches that find their ways are two rivers into the hex; the same way twice is one', () => {
     const two = resolveWater(rngFromSeed(seedFor([1, 5, 6])), H, 'veldt', knowing({ 4: downstream(3, 25) }));

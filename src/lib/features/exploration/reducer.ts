@@ -7,7 +7,7 @@ import { generateTerrain, lostCheck, terrainLookup, terrainName } from '$feature
 import { DIRECTIONS, directionTo, neighbour, neighbours, opposite, type Direction, type HexId } from '$features/map/hex';
 import { answersOf, provisionalTerrain, steppingInto } from '$features/map/reveal';
 import { basins, spilling } from '$features/map/drainage';
-import { PEAK_POINTS, printedCourse, recordStanding, resolveWater, riverDirection, isWater, type HexKnowledge, type RiverCourse } from '$features/map/rivers';
+import { DESERT_RIVERS_FROM, PEAK_POINTS, printedCourse, recordStanding, resolveWater, riverDirection, isWater, type HexKnowledge, type RiverCourse } from '$features/map/rivers';
 import { RIVERS } from '$features/map/manifest';
 import { currentExplorer, replaceExplorer } from '$features/turn/reducer';
 import { budgetFor, canEnter, coastal, modeFor, overload, type Mode, type MovementBudget } from './movement';
@@ -284,7 +284,7 @@ export function reduceExploration(state: GameState, event: GameEvent): GameState
         log.push({ kind: 'terrain', seat: explorer.seat, hex: target, rolls: gen.result.rolls, outcome: `mapped ${terrain.replace(/-/g, ' ')}: ${gen.result.notes.join('; ')}`, op: `Explored ${target}`, brief: terrainName(terrain) });
         // Rivers, oases, cataracts and peaks (rules §7.4–7.5); water may replace the terrain.
         const peaksKnown = Object.values(state.map).flatMap((m) => (m.peakFeet ? [m.peakFeet] : []));
-        const water = resolveWater(rng, target, terrain, knowledgeOf(state), peaksKnown, Object.values(state.map).flatMap((m) => (m.river?.waterfallFeet ? [m.river.waterfallFeet] : [])));
+        const water = resolveWater(rng, target, terrain, knowledgeOf(state), peaksKnown, Object.values(state.map).flatMap((m) => (m.river?.waterfallFeet ? [m.river.waterfallFeet] : [])), event.createdAtMillis < DESERT_RIVERS_FROM);
         rng = water.rng;
         terrain = water.result.terrain;
         if (water.result.rolls.length || water.result.notes.length) {
