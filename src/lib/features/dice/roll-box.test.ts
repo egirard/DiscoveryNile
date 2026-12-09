@@ -1,6 +1,6 @@
 // The box beside the hex (PROMPTS.md, prompts 108, 112 and 113): the pure part, on a game played with physical dice.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { reduce } from '$lib/game/reduce';
+import { ENDS_WHILE_ASKED_FROM, reduce } from '$lib/game/reduce';
 import { created, event, resetSequence } from '$lib/game/test-fixtures';
 import { card } from '$features/cards/deck';
 import { moveTargets } from '$features/exploration/reducer';
@@ -136,5 +136,27 @@ describe('a meeting with natives in the box (prompt 120)', () => {
     expect(approachColumn(s)).toBeNull();
     // An ask that is not about natives has no such line.
     expect(pendingColumn(reduce(stepping()))!.column.group).toBeUndefined();
+  });
+});
+
+describe('ending the game while dice are asked for (prompt 124)', () => {
+  it('the throw is abandoned: the game ends, and the table is cleared for a new one', () => {
+    const asked = stepping();
+    expect(reduce(asked).awaiting).not.toBeNull();
+    // An ending made before the change stays refused, as it was when it was made: games in play replay as they were.
+    expect(reduce([...asked, event('game/ended', { seat: 'bottom-1' })]).diagnostics.at(-1)?.reason).toBe('waiting for bottom-1 to roll the dice');
+    resetSequence();
+    const end = () => ({ ...event('game/ended', { seat: 'bottom-1' }), createdAtMillis: ENDS_WHILE_ASKED_FROM });
+    const ended = reduce([...stepping(), end()]);
+    expect(ended.diagnostics).toEqual([]);
+    expect(ended.awaiting).toBeNull();
+    expect(ended.ended).not.toBeNull();
+    resetSequence();
+    const cleared = reduce([...stepping(), end(), event('game/continued', {})]);
+    expect(cleared.diagnostics).toEqual([]);
+    expect(cleared).toMatchObject({ turn: null, explorers: [], map: {}, awaiting: null, games: 1 });
+    // Anything else still waits for the dice.
+    resetSequence();
+    expect(reduce([...stepping(), event('turn/ended', { seat: 'bottom-1' })]).diagnostics.at(-1)?.reason).toBe('waiting for bottom-1 to roll the dice');
   });
 });

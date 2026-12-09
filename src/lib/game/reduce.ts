@@ -29,6 +29,13 @@ function undoable(before: GameState, after: GameState, event: GameEvent): boolea
   return before.rng === after.rng && before.deck?.draw === after.deck?.draw && before.turn.current === after.turn.current && before.turn.round === after.turn.round && before.ended === after.ended;
 }
 
+/**
+ * A `game/ended` made before this moment is still refused while dice are asked for, as it was when it was made
+ * (prompt 124): a game is replayed from its events, and the endings refused in games in play must stay refused or
+ * everything played after them would be replayed on a cleared table.
+ */
+export const ENDS_WHILE_ASKED_FROM = 1796842077000;
+
 export function reduceOne(state: GameState, event: GameEvent): GameState {
   if (event.schemaVersion !== SCHEMA_VERSION || event.reducerVersion !== REDUCER_VERSION) {
     return reject(state, event, `incompatible version ${event.schemaVersion}/${event.reducerVersion}`);
@@ -36,6 +43,8 @@ export function reduceOne(state: GameState, event: GameEvent): GameState {
   // A die's face set right after the fact (prompt 37) is applied by `reduce`, which folds the game again with the die changed.
   if (event.type === 'dice/corrected') return reject(state, event, 'a correction is applied by replaying the game');
   // Physical dice (PROMPTS.md, prompt 18): while an event waits for a roll, only the roll may arrive.
+  // The game may be ended while dice are asked for (prompt 124): the throw is abandoned with what it was thrown for.
+  if (state.awaiting && event.type === 'game/ended' && event.createdAtMillis >= ENDS_WHILE_ASKED_FROM) state = { ...state, awaiting: null };
   if (state.awaiting && event.type !== 'dice/rolled') return reject(state, event, `waiting for ${state.awaiting.seat} to roll the dice`);
   if (event.type === 'dice/physical') {
     const { on } = event.payload as { on?: unknown };
