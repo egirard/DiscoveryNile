@@ -80,7 +80,7 @@ test.describe('038 - Overloaded', () => {
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
     await tap(page, 'cache-more-food-bottom-1', 7);
     await page.getByTestId('cache-more-muskets-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '30');
 
     await steps.step('lightened', {
@@ -103,7 +103,7 @@ test.describe('038 - Overloaded', () => {
 
     // Ten rations taken back from the cache (prompt 94): forty units, thirty on the bearers and ten on the explorer.
     await page.getByTestId('cache-less-food-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '40');
 
     await steps.step('the-explorer-carries', {
@@ -122,11 +122,11 @@ test.describe('038 - Overloaded', () => {
         { spec: 'One ration more is more than he carries: the foot pill is crossed and the steps are gone; taken off again, they are back', check: async () => {
           await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
           await page.getByTestId('cache-less-food-bottom-1').click();
-          await page.getByTestId('cache-commit-bottom-1').click();
+          await page.getByTestId('camp-confirm-bottom-1').click();
           await expect(page.getByTestId('mode-foot-bottom-1')).toHaveAttribute('data-ok', 'false');
           await expect(page.locator('[data-testid^="move-target-"]')).toHaveCount(0);
           await page.getByTestId('cache-more-food-bottom-1').click();
-          await page.getByTestId('cache-commit-bottom-1').click();
+          await page.getByTestId('camp-confirm-bottom-1').click();
           await expect(page.getByTestId('mode-foot-bottom-1')).toHaveAttribute('data-ok', 'true');
           await expect(page.locator('[data-testid^="move-target-"]')).toHaveCount(4);
         } }

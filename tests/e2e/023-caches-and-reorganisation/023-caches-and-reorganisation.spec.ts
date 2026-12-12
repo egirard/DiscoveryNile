@@ -104,22 +104,33 @@ test.describe('023 - Caches and reorganisation', () => {
           await expect(page.getByTestId('cache-more-muskets-bottom-1')).toBeDisabled();
         } },
         { spec: 'Nothing is cached yet: the panel says so, the tick is offered, the game has no cache and the chart at the rail still has 100 food', check: async () => {
-          await expect(page.getByTestId('cache-pending-bottom-1')).toHaveAttribute('data-changes', '2');
-          await expect(page.getByTestId('cache-commit-bottom-1')).toBeEnabled();
-          await expect(page.getByTestId('cache-commit-bottom-1')).toHaveAttribute('data-icon', 'check');
+          await expect(page.getByTestId('camp-pending-bottom-1')).toHaveAttribute('data-changes', '2');
+          await expect(page.getByTestId('camp-confirm-bottom-1')).toBeEnabled();
+          await expect(page.getByTestId('camp-confirm-bottom-1')).toHaveAttribute('data-icon', 'check');
           await expect(page.getByTestId('have-food-bottom-1')).toHaveAttribute('data-count', '100');
           expect((await state(page)).caches).toEqual({});
         } }
       ]
     });
 
-    await page.getByTestId('cache-commit-bottom-1').click();
-    await expect(page.getByTestId('cache-pending-bottom-1')).toHaveAttribute('data-changes', '0');
+    await page.getByTestId('camp-confirm-bottom-1').click();
+    await expect(page.getByTestId('camp-pending-bottom-1')).toHaveAttribute('data-changes', '0');
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
-    await tap(page, 'dismiss-bearers-bottom-1', 5);
+    // Men are dismissed the same way (prompt 126): counted, then confirmed. Closed without the tick, nothing is done.
+    await tap(page, 'dismiss-more-bearers-bottom-1', 5);
+    await expect(page.getByTestId('dismiss-count-bearers-bottom-1')).toHaveAttribute('data-count', '5');
+    await expect(page.getByTestId('camp-have-bearers-bottom-1')).toHaveAttribute('data-count', '10');
+    await expect(page.getByTestId('have-bearers-bottom-1')).toHaveAttribute('data-count', '15');
+    await page.getByTestId('reorganise-close-bottom-1').click();
+    await page.getByTestId('reorganise-bottom-1').click();
+    await expect(page.getByTestId('dismiss-count-bearers-bottom-1')).toHaveAttribute('data-count', '0');
+    await expect(page.getByTestId('have-bearers-bottom-1')).toHaveAttribute('data-count', '15');
+    await tap(page, 'dismiss-more-bearers-bottom-1', 5);
+    await page.getByTestId('camp-confirm-bottom-1').click();
+    await expect(page.getByTestId('have-bearers-bottom-1')).toHaveAttribute('data-count', '10');
 
     await steps.step('cached', {
-      description: 'On the veldt north of Mombasa twenty rations and five muskets are cached under the bottom seat\'s marker, and five bearers are dismissed, the eight taps one line at the rail: the chart shows 80 rations, no muskets and 10 bearers; the tick tapped, the panel shows the cached goods beside the expedition\'s, item by item, each between the − that takes some back and the + that caches more, and how the lightened expedition can move',
+      description: 'On the veldt north of Mombasa twenty rations and five muskets are cached under the bottom seat\'s marker, and five bearers are dismissed, counted and confirmed in the same way (closing the camp instead leaves them all), the whole one line at the rail: the chart shows 80 rations, no muskets and 10 bearers; the tick tapped, the panel shows the cached goods beside the expedition\'s, item by item, each between the − that takes some back and the + that caches more, and how the lightened expedition can move',
       verifications: [
         { spec: 'The cached column holds 20 food and 5 muskets, each with its − to take some back; the muskets\' row stays though none are left; the movement notes count 15 people', check: async () => {
           await expect(page.getByTestId('cache-row-1-bottom-1')).toHaveAttribute('data-open', 'true');
@@ -129,7 +140,8 @@ test.describe('023 - Caches and reorganisation', () => {
           await expect(page.getByTestId('cache-less-muskets-bottom-1')).toBeEnabled();
           await expect(page.getByTestId('camp-have-muskets-bottom-1')).toHaveAttribute('data-count', '0');
           await expect(page.getByTestId('cache-more-muskets-bottom-1')).toBeDisabled();
-          await expect(page.getByTestId('cache-commit-bottom-1')).toBeDisabled();
+          await expect(page.getByTestId('camp-confirm-bottom-1')).toBeDisabled();
+          await expect(page.getByTestId('dismiss-count-bearers-bottom-1')).toHaveAttribute('data-count', '0');
           await expect(page.getByTestId('cache-contents-1-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('recover-cache-1-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-people', '16');
@@ -151,7 +163,7 @@ test.describe('023 - Caches and reorganisation', () => {
 
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
     await page.getByTestId('cache-less-food-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
 
     await steps.step('taken-back', {

@@ -66,10 +66,10 @@ test.describe('048 - The camp with sick men', () => {
       verifications: [
         { spec: 'The bearers\' row tells the three sick and offers dismiss and dismiss sick; the askaris, none of them sick, have the one control', check: async () => {
           await expect(page.getByTestId('camp-sick-bearers-bottom-1')).toHaveText('3 sick');
-          await expect(page.getByTestId('dismiss-bearers-bottom-1')).toHaveAttribute('aria-label', 'Dismiss 1 well bearers');
-          await expect(page.getByTestId('dismiss-sick-bearers-bottom-1')).toHaveAttribute('aria-label', 'Dismiss 1 sick bearers');
+          await expect(page.getByTestId('dismiss-count-bearers-bottom-1')).toHaveText(/dismiss well/);
+          await expect(page.getByTestId('dismiss-sick-count-bearers-bottom-1')).toHaveText(/dismiss sick/);
           await expect(page.getByTestId('camp-sick-askaris-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('dismiss-sick-askaris-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('dismiss-sick-more-askaris-bottom-1')).toHaveCount(0);
         } },
         { spec: 'The movement line counts three sick, nothing carried and no way to move', check: async () => {
           const line = page.getByTestId('camp-capacity-bottom-1');
@@ -83,28 +83,30 @@ test.describe('048 - The camp with sick men', () => {
       ]
     });
 
-    await page.getByTestId('dismiss-bearers-bottom-1').click();
-    await expect(page.getByTestId('all-sick-bearers-bottom-1')).toBeVisible();
+    await page.getByTestId('dismiss-more-bearers-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
+    await expect(page.getByTestId('dismiss-more-bearers-bottom-1')).toHaveCount(0);
 
     await steps.step('well-bearer-dismissed', {
-      description: 'Dismiss sends the well bearer away, not a sick one: three bearers are left, all three sick, and only the sick can be dismissed now',
+      description: 'Dismiss, counted and confirmed with the tick, sends the well bearer away, not a sick one: three bearers are left, all three sick, and only the sick can be dismissed now',
       verifications: [
-        { spec: 'Three bearers, three sick; the row says all sick and keeps dismiss sick', check: async () => {
+        { spec: 'Three bearers, three sick; the row keeps only the count of the sick to dismiss', check: async () => {
           const e = (await state(page)).explorers.find((x) => x.seat === 'bottom-1')!;
           expect(e.chart).toMatchObject({ bearers: 3 });
           expect(e.sick).toMatchObject({ bearers: 3 });
           await expect(page.getByTestId('camp-sick-bearers-bottom-1')).toHaveText('3 sick');
-          await expect(page.getByTestId('dismiss-bearers-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('dismiss-sick-bearers-bottom-1')).toBeVisible();
+          await expect(page.getByTestId('dismiss-count-bearers-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('dismiss-sick-more-bearers-bottom-1')).toBeEnabled();
         } }
       ]
     });
 
-    await tap(page, 'dismiss-sick-bearers-bottom-1', 3);
+    await tap(page, 'dismiss-sick-more-bearers-bottom-1', 3);
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('reorganise-row-bearers-bottom-1')).toHaveCount(0);
 
     await steps.step('sick-dismissed', {
-      description: 'Dismiss sick, three times: the sick bearers are left behind, nobody is sick any more, the halt is lifted and the board offers a step again',
+      description: 'Dismiss sick, counted to three and confirmed: the sick bearers are left behind, nobody is sick any more, the halt is lifted and the board offers a step again',
       verifications: [
         { spec: 'No bearers and no sick are left; the camp\'s line in the log tells the well and the sick apart', check: async () => {
           const s = await state(page);

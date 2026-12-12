@@ -66,7 +66,7 @@ test.describe('015 - Water in the desert', () => {
           await expect(page.getByTestId('have-water-bottom-1')).toHaveAttribute('data-count', '30');
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
           await expect(page.getByTestId('take-water-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('pour-water-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('pour-more-water-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('aria-label', /as much as can be carried/);
           await expect(page.getByTestId('reorganise-row-water-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('camp-capacity-goods-bottom-1')).toHaveAttribute('data-goods', '30'); // the water is told beside the goods, not among them (prompt 120): 30/150 +30
@@ -86,10 +86,10 @@ test.describe('015 - Water in the desert', () => {
     // are poured away, and the panel says what was brought and what to cache to carry it all again.
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
     await page.getByTestId('cache-more-food-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '32');
     await page.getByTestId('cache-less-food-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
 
     await steps.step('water-poured-for-want-of-room', {
@@ -108,7 +108,7 @@ test.describe('015 - Water in the desert', () => {
     });
 
     await page.getByTestId('cache-more-food-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '32');
 
     await steps.step('water-kept-by-caching', {
@@ -129,7 +129,7 @@ test.describe('015 - Water in the desert', () => {
 
     // The rations back in hand for the desert (30 food, 30 water, two poured away again), ×1 again, and the camp closed.
     await page.getByTestId('cache-less-food-bottom-1').click();
-    await page.getByTestId('cache-commit-bottom-1').click();
+    await page.getByTestId('camp-confirm-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
     await page.getByTestId('reorganise-close-bottom-1').click();
@@ -138,7 +138,7 @@ test.describe('015 - Water in the desert', () => {
     await page.getByTestId('reorganise-bottom-1').click(); // a dry desert hex: no water to draw; what is carried may be poured out
     await expect(page.getByTestId('no-water-bottom-1')).toHaveText('no water here');
     await expect(page.getByTestId('take-water-bottom-1')).toHaveCount(0);
-    await expect(page.getByTestId('pour-water-bottom-1')).toHaveAttribute('aria-label', 'Pour out 10 water rations');
+    await expect(page.getByTestId('pour-more-water-bottom-1')).toHaveAttribute('aria-label', '10 more water water rations poured out');
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
     await page.getByTestId('reorganise-close-bottom-1').click();
     await passTurn(page);

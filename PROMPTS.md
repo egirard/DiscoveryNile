@@ -793,3 +793,9 @@ end this game still isn't working
 After "any natives?" roll, leave the post-roll using the same layout as the pre-roll content.  tapping in the box for "how to approach" should select an option. "are they hostile" and "surprised" seem to change a lot as well, especially immediately after the roll happens. Village found should appear in the box (with release or keep as clickable options); cache interface should let you change the amount cached (up and down) before committing
 
 `Outcome: (1, 3) Read as the box changing size as dice come in: every column now has one width and height, and a throw of several dice has its dice's places drawn before they are thrown, so the answer fills what was there (scenario 058, G-234). (2) The policies under "How to approach?" are tapped in the box; the list at the edge stays. (4) A village found has its column, "Village found" with the prisoners counted, release and keep to tap (scenario 018, G-235). (5) At the camp each kind of goods has the cache's count between − and +, and nothing is cached or taken back until the tick is tapped (scenario 023, G-236).`
+
+## 126. 2026-12-11
+
+no, dismissing men or eating animals should only happen on a confirm, not immediately.  So we need a confirm and a close.
+
+`Outcome: nothing at the camp is done at a tap any more: men to dismiss (well and sick apart), animals to loose or eat and water to pour out each have a count between − and +, like the cache, with the expedition shown as it would be; the tick confirms everything set at once, and × closes the camp with nothing done (scenarios 023, 048, 015; G-236). Digging up an earlier cache still acts at its tap.`

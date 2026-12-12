@@ -976,11 +976,12 @@
   async function trade(seat: string, item: string, count: number, direction: 'buy' | 'sell') {
     await game?.append('natives/traded', { seat, item, count, direction });
   }
-  /** The cache as it was set at the camp (prompt 125): goods into it, and goods back out of the one made this turn. */
-  async function cacheAsSet(seat: string, changes: { item: string; count: number }[], cacheId: number | null) {
+  /** The camp as it was set and confirmed (prompts 125 and 126), each change in the order the player set it. */
+  async function campAsSet(seat: string, changes: { kind: string; item: string; count: number }[], cacheId: number | null) {
     for (const c of changes) {
-      if (c.count > 0) await game?.append('expedition/reorganised', { seat, action: 'cache', item: c.item, count: c.count });
-      else if (cacheId !== null) await game?.append('expedition/reorganised', { seat, action: 'take', item: c.item, count: -c.count, cacheId });
+      if (c.kind === 'pour') await takeWater(seat, -c.count);
+      else if (c.kind === 'cache' && c.count < 0) { if (cacheId !== null) await game?.append('expedition/reorganised', { seat, action: 'take', item: c.item, count: -c.count, cacheId }); }
+      else await game?.append('expedition/reorganised', { seat, action: c.kind === 'dismiss-sick' ? 'dismiss' : c.kind, item: c.item, count: c.count, ...(c.kind === 'dismiss-sick' ? { sick: true } : {}) });
     }
   }
   async function chooseSpoils(seat: string, choice: 'release' | 'keep') {
@@ -1342,10 +1343,8 @@
   {#if reorganising}
     <EdgePanel seat={reorganising.seat} {viewport} inset={railDepth + target * 0.4} testid="reorganise-edge-{reorganising.seat.id}">
       <ReorganisePanel seat={reorganising.seat.id} chart={reorganising.explorer.chart!} sick={reorganising.sick} caches={reorganising.caches} round={gameState.turn!.round} waterHere={reorganising.waterHere} waterShed={reorganising.waterShed} waterStep={WATER_STEP}
-        onaction={(action, item, count, sick) => game?.append('expedition/reorganised', { seat: reorganising!.seat.id, action, item, count, ...(sick ? { sick: true } : {}) })}
-        oncache={(changes, cacheId) => cacheAsSet(reorganising!.seat.id, changes, cacheId)}
+        onconfirm={(changes, cacheId) => campAsSet(reorganising!.seat.id, changes, cacheId)}
         onrecover={(cacheId) => game?.append('cache/recovered', { seat: reorganising!.seat.id, cacheId })}
-        onwater={(rations) => takeWater(reorganising!.seat.id, rations)}
         onclose={() => (reorganisingSeat = null)} />
     </EdgePanel>
   {/if}
