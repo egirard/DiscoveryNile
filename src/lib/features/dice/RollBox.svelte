@@ -2,8 +2,12 @@
   // The box beside the hex (PROMPTS.md, prompts 108, 112 and 113): a column for each ask of the dice that concerns
   // the hex, turned to the player who throws. A single die's column lists the faces 1 to 6 and what each means; the
   // die in, its row is marked and the others stand back. A throw of several dice says how they are reckoned, and
-  // once thrown shows the dice and what they came to. It is only read, never tapped, and stands on the side of its
-  // hex away from its player's panels, kept inside the screen.
+  // once thrown shows the dice and what they came to. It stands on the side of its hex away from its player's
+  // panels, kept inside the screen. Its dice are only read; a column that is a choice and no die (how to approach
+  // the natives, the village found) is tapped on the choice (prompt 125).
+  //
+  // Every column has one size, whatever it asks (prompt 125): the dice of a throw have their places drawn before
+  // they are thrown and their result its line, so the dice coming in fill what was there and nothing moves.
   //
   // The ask now standing has the column nearest the hex, its title the plainest thing in the box (prompt 114). When
   // its dice lead to another ask, the column stays where it is for a moment with the dice and what they meant, then
@@ -26,8 +30,10 @@
     onplace?: (rect: Rect | null) => void;
     /** How long the place an answered column slid out of stays blank before the next ask fades in there; 0 for no sliding at all, `hold` for a scenario to move it on (`roll-box-slide:next` on the window). */
     slide?: { ms: number; hold: boolean };
+    /** A choice tapped in a choice column still open: which choice it is, and the row's number. */
+    onchoose?: (choice: NonNullable<BoxColumn['choice']>, face: number) => void;
   }
-  let { hex, seat, columns, rotation, viewport, seatAt, onplace, slide = { ms: 0, hold: false } }: Props = $props();
+  let { hex, seat, columns, rotation, viewport, seatAt, onplace, slide = { ms: 0, hold: false }, onchoose }: Props = $props();
   // The answer in its place, then slid aside with its place blank, then the next ask in: `shown`, `slid`, `settled`.
   let stage = $state<'settled' | 'shown' | 'slid'>('settled');
   let shift = $state(0);
@@ -163,6 +169,7 @@
       class:aside={c.rolled !== null}
       class:past={past(i)}
       class:gliding
+      class:choice={Boolean(c.choice)}
       data-testid="roll-box-col-{i}"
       data-ask={c.heading}
       data-choice={Boolean(c.choice)}
@@ -179,15 +186,25 @@
         <ol>
           {#each c.rows as row (row.face)}
             <li class:chosen={chosen(c, row.face)} class:passed={c.rolled !== null && !chosen(c, row.face)} class:invalid={row.invalid} data-testid="roll-row-{i}-{row.face}" data-chosen={chosen(c, row.face)} data-invalid={Boolean(row.invalid)}>
-              <span class="face">{row.face}</span>
-              <span class="what">{row.text}{#if row.note}{' '}<small>({row.note})</small>{/if}</span>
-              {#if row.again}<span class="again" data-testid="roll-row-again-{i}-{row.face}" aria-label="then roll again">+ D6</span>{/if}
+              {#if c.choice && c.rolled === null && onchoose}
+                <button class="pick" data-testid="roll-choice-{i}-{row.face}" onclick={() => onchoose(c.choice!, row.face)}>
+                  <span class="face">{row.face}</span>
+                  <span class="what">{row.text}</span>
+                </button>
+              {:else}
+                <span class="face">{row.face}</span>
+                <span class="what">{row.text}{#if row.note}{' '}<small>({row.note})</small>{/if}</span>
+                {#if row.again}<span class="again" data-testid="roll-row-again-{i}-{row.face}" aria-label="then roll again">+ D6</span>{/if}
+              {/if}
             </li>
           {/each}
         </ol>
       {/if}
       {#if c.rolled && !c.choice && (!c.rows || c.result === null)}
         <p class="thrown" data-testid="roll-box-dice-{i}">{#each c.rolled as v, n (n)}<span class="face">{v}</span>{/each}</p>
+      {:else if !c.rolled && !c.choice && !c.rows}
+        <!-- The places of the dice to come: thrown, they fill them and the column keeps its layout. -->
+        <p class="thrown awaited" data-testid="roll-box-awaited-{i}" data-count={c.count} aria-hidden="true">{#each { length: c.count } as _, n (n)}<span class="face"></span>{/each}</p>
       {/if}
       {#if c.rolled && c.result && !c.rows}
         <p class="result" data-testid="roll-box-result-{i}">{c.result}</p>
@@ -201,7 +218,7 @@
     position: absolute;
     z-index: 6;
     display: flex;
-    align-items: flex-start;
+    align-items: stretch;
     gap: var(--gap);
     padding: calc(var(--gap) * 0.7);
     border: 3px solid var(--ink);
@@ -233,9 +250,48 @@
   .heading.past {
     opacity: 0.45;
   }
+  /* One size for every column (prompt 125): a title, a line or two of small print and six rows, or the dice of a
+     throw and what they came to. The dice in, or the next ask beside it, nothing in a column moves. */
   .column {
-    max-width: calc(var(--target) * 6.5);
+    flex: none;
+    width: calc(var(--target) * 5.2);
+    min-height: calc(var(--target) * 7);
     transition: opacity 400ms ease;
+  }
+  /* A choice is tapped in the box: each a full touch target, the rest of the box still only read. */
+  .column.choice li {
+    padding: 0;
+    border: 0;
+  }
+  .column.choice li:not(:has(.pick)) {
+    min-height: var(--target);
+    padding: 0 calc(var(--gap) * 0.5);
+    border: 2px solid transparent;
+  }
+  .column.choice li.chosen:not(:has(.pick)) {
+    border-color: var(--ink);
+  }
+  .pick {
+    pointer-events: auto;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--gap) * 0.6);
+    min-height: var(--target);
+    padding: 0 calc(var(--gap) * 0.5);
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    background: #fffaf0;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
+  .thrown.awaited .face {
+    border-style: dashed;
+    background: transparent;
+    opacity: 0.55;
   }
   /* A result no longer the news stays, dimmed, until the next takes its place. */
   .column.past {

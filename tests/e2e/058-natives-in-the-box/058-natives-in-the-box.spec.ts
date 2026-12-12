@@ -60,19 +60,24 @@ test.describe('058 - A meeting with natives in the box', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('roll-box:next'))); // the step's own columns are let go
 
     await steps.step('how-to-approach', {
-      description: 'Tribe 1, of 12 warriors, is found in c24r12. The box beside the hex asks "How to approach?" with the five policies in brief and the size of the tribe; the full list, with what each policy means, is at the player\'s edge',
+      description: 'Tribe 1, of 12 warriors, is found in c24r12. The box beside the hex asks "How to approach?" with the five policies in brief and the size of the tribe; the full list, with what each policy means, is at the player\'s edge, and a tap on a policy in either place chooses it',
       verifications: [
         { spec: 'The box stands beside c24r12 with the question, the tribe\'s size and the five policies by number', check: async () => {
           await expect(page.getByTestId('roll-box')).toHaveAttribute('data-hex', 'c24r12');
           await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '1');
           await expect(page.getByTestId('roll-box-heading-0')).toHaveText('How to approach?');
           await expect(page.getByTestId('roll-box-group-0')).toHaveText('Tribe 1: 12 warriors');
-          await expect(page.getByTestId('roll-box-hint-0')).toHaveText('choose a policy at your edge');
+          await expect(page.getByTestId('roll-box-hint-0')).toHaveText('tap one here, or at your edge');
           const brief = ['Defensive stand', 'Retreat', 'Show of force', 'Ignore them', 'Friendly approach'];
           for (const [i, text] of brief.entries()) await expect(page.getByTestId(`roll-row-0-${i + 1}`)).toHaveText(new RegExp(`^${i + 1}\\s*${text}\\s*$`));
           await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-choice', 'true');
         } },
-        { spec: 'The full list is at the edge, clear of the box, and the choice is made there', check: async () => {
+        { spec: 'Each policy in the box is a control to tap, as large as a touch needs', check: async () => {
+          for (const n of [1, 2, 3, 4, 5]) await expect(page.getByTestId(`roll-choice-0-${n}`)).toBeVisible();
+          const row = (await page.getByTestId('roll-choice-0-3').boundingBox())!;
+          expect(row.height).toBeGreaterThanOrEqual(44);
+        } },
+        { spec: 'The full list is at the edge, clear of the box, and the choice may be made there too', check: async () => {
           for (const n of [1, 2, 3, 4, 5]) await expect(page.getByTestId(`policy-${n}-bottom-1`)).toBeVisible();
           const box = (await page.getByTestId('roll-box').boundingBox())!;
           const panel = (await page.getByTestId('policy-panel-bottom-1').boundingBox())!;
@@ -85,11 +90,15 @@ test.describe('058 - A meeting with natives in the box', () => {
     await page.getByTestId('options-se').click();
     await page.getByTestId('dice-mode-real').click();
     await page.getByTestId('options-close').click();
-    await page.getByTestId('policy-3-bottom-1').click();
+    // The policy is tapped in the box itself (prompt 125).
+    await page.getByTestId('roll-choice-0-3').click();
     await expect(page.getByTestId('dice-ask-bottom-1')).toContainText('Are they hostile?');
+    const size = async (i: number) => { const b = (await page.getByTestId(`roll-box-col-${i}`).boundingBox())!; return { w: Math.round(b.width), h: Math.round(b.height) }; };
+    const place = async (i: number) => { const b = (await page.getByTestId(`roll-box-col-${i}`).boundingBox())!; return { x: Math.round(b.x), y: Math.round(b.y) }; };
+    const hostileAsked = { ...(await size(1)), ...(await place(1)) };
 
     await steps.step('are-they-hostile', {
-      description: 'A show of force is chosen: the policy is marked in its column, which stands back, and beside it the box asks "Are they hostile?" for three dice, the size of the tribe under the title',
+      description: 'A show of force is tapped in the box: the policy is marked in its column, which stands back, and beside it the box asks "Are they hostile?" for three dice, the size of the tribe under the title',
       verifications: [
         { spec: 'The policy chosen is marked like a die\'s row, with no die drawn for it', check: async () => {
           await expect(page.getByTestId('roll-box')).toHaveAttribute('data-columns', '2');
@@ -103,6 +112,11 @@ test.describe('058 - A meeting with natives in the box', () => {
           await expect(page.getByTestId('roll-box-heading-1')).toHaveText(/^Are they hostile\?/);
           await expect(page.getByTestId('roll-box-group-1')).toHaveText('Tribe 1: 12 warriors');
           await expect(page.getByTestId('roll-box-col-1')).toHaveAttribute('data-live', 'true');
+        } },
+        { spec: 'The three dice to come have their places drawn already, and the policies can no longer be tapped', check: async () => {
+          await expect(page.getByTestId('roll-box-awaited-1')).toHaveAttribute('data-count', '3');
+          await expect(page.locator('[data-testid^="roll-choice-"]')).toHaveCount(0);
+          expect(await size(0)).toEqual(await size(1));
         } }
       ]
     });
@@ -119,6 +133,11 @@ test.describe('058 - A meeting with natives in the box', () => {
           await expect(page.getByTestId('roll-box-group-0')).toHaveText('Tribe 1: 12 warriors');
           await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '6,6,6');
           await expect(page.getByTestId('roll-box-result-0')).toContainText('Hostile');
+        } },
+        { spec: 'The column answered is the size it was when asked, its dice in the places drawn for them, and the next ask stands where it stood', check: async () => {
+          expect(await size(0)).toEqual({ w: hostileAsked.w, h: hostileAsked.h });
+          expect(await size(1)).toEqual({ w: hostileAsked.w, h: hostileAsked.h });
+          expect(await place(1)).toEqual({ x: hostileAsked.x, y: hostileAsked.y });
         } },
         { spec: 'The next ask of the meeting has its column, with the faces of its die and the size of the tribe', check: async () => {
           await expect(page.getByTestId('roll-box-heading-1')).toHaveText('Do they attack? Roll a D6');

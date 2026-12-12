@@ -44,7 +44,7 @@
   import ChartSummary from '$features/expedition/ChartSummary.svelte';
   import EdgePanel from '$lib/tabletop/EdgePanel.svelte';
   import RollBox from '$features/dice/RollBox.svelte';
-  import { approachColumn, answeredColumn, invalidDirections, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
+  import { approachColumn, spoilsColumn, SPOILS_CHOICES, answeredColumn, invalidDirections, isMixedAsk, isTableAsk, pendingColumn, tableDecided, ROLL_BOX_MS, ROLL_SLIDE_MS, type Boxed } from '$features/dice/roll-box';
   import DisasterCard from '$features/disasters/DisasterCard.svelte';
   import { situationOf } from '$features/disasters/draw';
   import { applies as disasterApplies } from '$features/disasters/resolve';
@@ -525,7 +525,7 @@
     if (!ROLL_BOX.hold && !BOX_SPENT) setTimeout(() => (answeredBoxes = answeredBoxes.map((a) => (keys.includes(a.column.key) ? { ...a, expired: true } : a))), ROLL_BOX.ms);
   }
   // A meeting with natives opens the box with no die at all (prompt 120): how to approach them, in brief.
-  const liveBox = $derived(pendingColumn(gameState) ?? approachColumn(gameState));
+  const liveBox = $derived(pendingColumn(gameState) ?? approachColumn(gameState) ?? spoilsColumn(gameState));
   /** A column answered that is no longer shown: spent at once in the scenarios' build, but for the terrain table while its second die is asked. */
   const goneBox = (a: { expired: boolean; column: { heading: string } }, live: Boxed | null) => BOX_SPENT && a.expired && !(isTableAsk(a.column.heading) && live !== null && isMixedAsk(live.column.heading));
   const rollBox = $derived.by(() => {
@@ -705,7 +705,9 @@
       // The policy chosen towards the natives is the answer to the box's first column (prompt 120).
       const last = gameEvents.at(-1);
       const approached = last?.type === 'natives/policy' ? approachColumn(before, Number((last.payload as { policy?: unknown }).policy)) : null;
-      keepAnswered(answered ? [answered] : approached ? [approached] : !before.awaiting ? tableDecided(before, now) : []);
+      // So is what was done with the village found (prompt 125).
+      const spoiled = last?.type === 'natives/spoils' ? spoilsColumn(before, SPOILS_CHOICES.indexOf((last.payload as { choice?: 'release' | 'keep' }).choice ?? 'release') + 1) : null;
+      keepAnswered(answered ? [answered] : approached ? [approached] : spoiled ? [spoiled] : !before.awaiting ? tableDecided(before, now) : []);
     }
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -973,6 +975,13 @@
   }
   async function trade(seat: string, item: string, count: number, direction: 'buy' | 'sell') {
     await game?.append('natives/traded', { seat, item, count, direction });
+  }
+  /** The cache as it was set at the camp (prompt 125): goods into it, and goods back out of the one made this turn. */
+  async function cacheAsSet(seat: string, changes: { item: string; count: number }[], cacheId: number | null) {
+    for (const c of changes) {
+      if (c.count > 0) await game?.append('expedition/reorganised', { seat, action: 'cache', item: c.item, count: c.count });
+      else if (cacheId !== null) await game?.append('expedition/reorganised', { seat, action: 'take', item: c.item, count: -c.count, cacheId });
+    }
   }
   async function chooseSpoils(seat: string, choice: 'release' | 'keep') {
     await game?.append('natives/spoils', { seat, choice });
@@ -1262,7 +1271,8 @@
   {/if}
 
   {#if rollBox && rollBoxSeat}
-    <RollBox hex={rollBox.hex} seat={rollBox.seat} columns={rollBox.columns} rotation={rotationFor(rollBoxSeat.edge)} {viewport} seatAt={rollBoxSeat.edge === 'bottom' ? positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'top' ? 1 - positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} slide={ROLL_SLIDE} />
+    <RollBox hex={rollBox.hex} seat={rollBox.seat} columns={rollBox.columns} rotation={rotationFor(rollBoxSeat.edge)} {viewport} seatAt={rollBoxSeat.edge === 'bottom' ? positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'top' ? 1 - positionAlongEdge(rollBoxSeat) : rollBoxSeat.edge === 'left' ? 0 : 1} onplace={(rect) => (tableRect = rect)} slide={ROLL_SLIDE}
+      onchoose={(choice, face) => (choice === 'approach' ? choosePolicy(rollBox!.seat, face) : chooseSpoils(rollBox!.seat, SPOILS_CHOICES[face - 1]))} />
   {/if}
 
   {#if outfitting}
@@ -1300,7 +1310,7 @@
   {/if}
 
   {#if dealingSpoils}
-    <EdgePanel seat={dealingSpoils.seat} {viewport} inset={railDepth + target * 0.4} testid="spoils-edge-{dealingSpoils.seat.id}">
+    <EdgePanel seat={dealingSpoils.seat} {viewport} inset={railDepth + target * 0.4} testid="spoils-edge-{dealingSpoils.seat.id}" clear={tableRect}>
       <SpoilsChooser seat={dealingSpoils.seat.id} prisoners={dealingSpoils.prisoners} onchoose={(choice) => chooseSpoils(dealingSpoils!.seat.id, choice)} />
     </EdgePanel>
   {/if}
@@ -1333,7 +1343,7 @@
     <EdgePanel seat={reorganising.seat} {viewport} inset={railDepth + target * 0.4} testid="reorganise-edge-{reorganising.seat.id}">
       <ReorganisePanel seat={reorganising.seat.id} chart={reorganising.explorer.chart!} sick={reorganising.sick} caches={reorganising.caches} round={gameState.turn!.round} waterHere={reorganising.waterHere} waterShed={reorganising.waterShed} waterStep={WATER_STEP}
         onaction={(action, item, count, sick) => game?.append('expedition/reorganised', { seat: reorganising!.seat.id, action, item, count, ...(sick ? { sick: true } : {}) })}
-        ontake={(cacheId, item, count) => game?.append('expedition/reorganised', { seat: reorganising!.seat.id, action: 'take', item, count, cacheId })}
+        oncache={(changes, cacheId) => cacheAsSet(reorganising!.seat.id, changes, cacheId)}
         onrecover={(cacheId) => game?.append('cache/recovered', { seat: reorganising!.seat.id, cacheId })}
         onwater={(rations) => takeWater(reorganising!.seat.id, rations)}
         onclose={() => (reorganisingSeat = null)} />

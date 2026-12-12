@@ -52,8 +52,11 @@ export interface BoxColumn {
   dim?: boolean;
   /** The natives the ask is about, as they were met (prompt 120): "Tribe 3: 120 warriors". */
   group?: string;
-  /** Not a die but a choice made at the player's edge (how to approach the natives): its rows are the choices, `rolled` the one made. */
-  choice?: true;
+  /**
+   * Not a die but a choice (how to approach the natives, what to do with the village found): its rows are the
+   * choices, tapped in the box or made at the player's edge, `rolled` the one made (prompts 120 and 125).
+   */
+  choice?: 'approach' | 'spoils';
 }
 export interface Boxed {
   hex: HexId;
@@ -122,7 +125,29 @@ export function approachColumn(state: GameState, chosen: number | null = null): 
   const group = groupAt(state, hex);
   if (!group) return null;
   const rows = APPROACHES.map((text, i) => ({ face: i + 1, text }));
-  return { hex, seat: turn.current as SeatId, column: { key: `approach:${hex}:${turn.round}:${turn.current}`, heading: APPROACH_ASK, hint: 'choose a policy at your edge', rows, count: 0, rolled: chosen === null ? null : [chosen], result: null, group, choice: true } };
+  return { hex, seat: turn.current as SeatId, column: { key: `approach:${hex}:${turn.round}:${turn.current}`, heading: APPROACH_ASK, hint: 'tap one here, or at your edge', rows, count: 0, rolled: chosen === null ? null : [chosen], result: null, group, choice: 'approach' } };
+}
+
+/** What may be done with a village found (rules §8.4), in brief, in the order of the full list at the player's edge. */
+export const SPOILS = ['Release the prisoners', 'Keep them as bearers and loot'] as const;
+export const SPOILS_CHOICES = ['release', 'keep'] as const;
+export const SPOILS_ASK = 'Village found';
+
+/**
+ * The column for a village found after a victory (prompt 125): no die, the two things to do with the prisoners,
+ * with how many they are. With `chosen` (1 release, 2 keep) it is the column as answered.
+ */
+export function spoilsColumn(state: GameState, chosen: number | null = null): Boxed | null {
+  const turn = state.turn;
+  if (!turn || turn.phase !== 'spoils' || state.awaiting) return null;
+  const at = state.explorers.find((e) => e.seat === turn.current)?.location;
+  if (!at || at.kind !== 'hex') return null;
+  const hex = at.hex as HexId;
+  const id = state.map[hex]?.tribe;
+  const pending = id != null ? state.tribes[id]?.pending : undefined;
+  if (!pending) return null;
+  const rows = SPOILS.map((text, i) => ({ face: i + 1, text }));
+  return { hex, seat: turn.current as SeatId, column: { key: `spoils:${hex}:${turn.round}:${turn.current}`, heading: SPOILS_ASK, hint: 'tap one here, or at your edge', rows, count: 0, rolled: chosen === null ? null : [chosen], result: null, group: `Tribe ${id}: ${count(pending.prisoners, 'prisoner')}`, choice: 'spoils' } };
 }
 
 /** The column the ask now standing opens, with the hex it stands beside; null for dice thrown in no hex. A direction die has its column too (prompt 116), what lies each way. */

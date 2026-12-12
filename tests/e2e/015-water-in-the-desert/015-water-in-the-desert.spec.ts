@@ -85,9 +85,11 @@ test.describe('015 - Water in the desert', () => {
     // Goods taken on crowd water out (prompt 61): ten rations cached make room for two more water; taken back, the two
     // are poured away, and the panel says what was brought and what to cache to carry it all again.
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
-    await page.getByTestId('cache-food-bottom-1').click();
+    await page.getByTestId('cache-more-food-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '32');
-    await page.getByTestId('take-food-1-bottom-1').click();
+    await page.getByTestId('cache-less-food-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
 
     await steps.step('water-poured-for-want-of-room', {
@@ -97,7 +99,7 @@ test.describe('015 - Water in the desert', () => {
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
           await expect(page.getByTestId('water-shed-bottom-1')).toHaveText('2 of 32 poured away for want of room: cache 8 units of goods and it is drawn again');
           await expect(page.getByTestId('water-shed-bottom-1')).toHaveAttribute('data-brought', '32');
-          await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '0');
           const s = await state(page);
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!).toMatchObject({ waterShed: 2, chart: { water: 30, food: 30 } });
           expect(s.diagnostics).toEqual([]);
@@ -105,7 +107,8 @@ test.describe('015 - Water in the desert', () => {
       ]
     });
 
-    await page.getByTestId('cache-food-bottom-1').click();
+    await page.getByTestId('cache-more-food-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '32');
 
     await steps.step('water-kept-by-caching', {
@@ -116,7 +119,7 @@ test.describe('015 - Water in the desert', () => {
           await expect(page.getByTestId('water-shed-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('aria-label', /as much as can be carried/);
           await expect(page.getByTestId('reorganise-row-water-bottom-1')).toHaveCount(0);
-          await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveAttribute('data-count', '10');
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '10');
           const s = await state(page);
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!).toMatchObject({ waterShed: 0, chart: { water: 32, food: 20 } });
           expect(s.diagnostics).toEqual([]);
@@ -125,7 +128,8 @@ test.describe('015 - Water in the desert', () => {
     });
 
     // The rations back in hand for the desert (30 food, 30 water, two poured away again), ×1 again, and the camp closed.
-    await page.getByTestId('take-food-1-bottom-1').click();
+    await page.getByTestId('cache-less-food-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await expect(page.getByTestId('camp-water-bottom-1')).toHaveAttribute('data-count', '30');
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
     await page.getByTestId('reorganise-close-bottom-1').click();

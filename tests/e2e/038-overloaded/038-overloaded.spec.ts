@@ -78,8 +78,9 @@ test.describe('038 - Overloaded', () => {
     await expect(page.getByTestId('reorganise-panel-bottom-1')).toBeVisible();
     await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '105');
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
-    await tap(page, 'cache-food-bottom-1', 7);
-    await page.getByTestId('cache-muskets-bottom-1').click();
+    await tap(page, 'cache-more-food-bottom-1', 7);
+    await page.getByTestId('cache-more-muskets-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '30');
 
     await steps.step('lightened', {
@@ -91,8 +92,8 @@ test.describe('038 - Overloaded', () => {
           await expect(page.getByTestId('camp-capacity-explorer-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('overloaded-bottom-1')).toHaveCount(0);
           await expect(page.locator('[data-testid^="move-target-"]')).toHaveCount(4);
-          await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveAttribute('data-count', '70');
-          await expect(page.getByTestId('cache-item-muskets-1-bottom-1')).toHaveAttribute('data-count', '5');
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '70');
+          await expect(page.getByTestId('cache-item-muskets-bottom-1')).toHaveAttribute('data-count', '5');
           const s = await state(page);
           expect(s.explorers.find((e) => e.seat === 'bottom-1')!.chart).toMatchObject({ bearers: 3, food: 30, muskets: 0 });
           expect(Object.values(s.caches)).toEqual([{ id: 1, hex: 'c25r12', seat: 'bottom-1', round: 3, contents: { food: 70, muskets: 5 } }]);
@@ -101,7 +102,8 @@ test.describe('038 - Overloaded', () => {
     });
 
     // Ten rations taken back from the cache (prompt 94): forty units, thirty on the bearers and ten on the explorer.
-    await page.getByTestId('take-food-1-bottom-1').click();
+    await page.getByTestId('cache-less-food-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '40');
 
     await steps.step('the-explorer-carries', {
@@ -119,10 +121,12 @@ test.describe('038 - Overloaded', () => {
         } },
         { spec: 'One ration more is more than he carries: the foot pill is crossed and the steps are gone; taken off again, they are back', check: async () => {
           await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
-          await page.getByTestId('take-food-1-bottom-1').click();
+          await page.getByTestId('cache-less-food-bottom-1').click();
+          await page.getByTestId('cache-commit-bottom-1').click();
           await expect(page.getByTestId('mode-foot-bottom-1')).toHaveAttribute('data-ok', 'false');
           await expect(page.locator('[data-testid^="move-target-"]')).toHaveCount(0);
-          await page.getByTestId('cache-food-bottom-1').click();
+          await page.getByTestId('cache-more-food-bottom-1').click();
+          await page.getByTestId('cache-commit-bottom-1').click();
           await expect(page.getByTestId('mode-foot-bottom-1')).toHaveAttribute('data-ok', 'true');
           await expect(page.locator('[data-testid^="move-target-"]')).toHaveCount(4);
         } }

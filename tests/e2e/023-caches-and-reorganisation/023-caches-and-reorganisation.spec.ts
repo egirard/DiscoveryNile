@@ -86,22 +86,50 @@ test.describe('023 - Caches and reorganisation', () => {
     await expect(campPanel).toHaveAttribute('data-moved', 'false');
     expect((await campPanel.boundingBox())!).toEqual(campHome);
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
-    await tap(page, 'cache-food-bottom-1', 2);
-    await page.getByTestId('cache-muskets-bottom-1').click();
+    // The cache is set before it is made (prompt 125): thirty rations, then ten fewer, and the muskets.
+    await tap(page, 'cache-more-food-bottom-1', 3);
+    await page.getByTestId('cache-less-food-bottom-1').click();
+    await page.getByTestId('cache-more-muskets-bottom-1').click();
+
+    await steps.step('cache-set', {
+      description: 'The cache is set before anything is cached: each kind of goods has its count for the cache between a − and a +. Thirty rations are counted in, ten taken out again, and the five muskets added. The counts stand marked, the panel says they are not cached yet, the expedition\'s column and how it could move show what would be left, and the tick below would do it',
+      verifications: [
+        { spec: 'The cache is set to 20 food and 5 muskets, the expedition shown with 80 food and no muskets, and the load lighter by the 25 units set aside', check: async () => {
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '20');
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-cached', '0');
+          await expect(page.getByTestId('cache-item-muskets-bottom-1')).toHaveAttribute('data-count', '5');
+          await expect(page.getByTestId('camp-have-food-bottom-1')).toHaveAttribute('data-count', '80');
+          await expect(page.getByTestId('camp-have-muskets-bottom-1')).toHaveAttribute('data-count', '0');
+          await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-load', '124'); // 80 of goods and the 11 water carried, four units each
+          await expect(page.getByTestId('cache-more-muskets-bottom-1')).toBeDisabled();
+        } },
+        { spec: 'Nothing is cached yet: the panel says so, the tick is offered, the game has no cache and the chart at the rail still has 100 food', check: async () => {
+          await expect(page.getByTestId('cache-pending-bottom-1')).toHaveAttribute('data-changes', '2');
+          await expect(page.getByTestId('cache-commit-bottom-1')).toBeEnabled();
+          await expect(page.getByTestId('cache-commit-bottom-1')).toHaveAttribute('data-icon', 'check');
+          await expect(page.getByTestId('have-food-bottom-1')).toHaveAttribute('data-count', '100');
+          expect((await state(page)).caches).toEqual({});
+        } }
+      ]
+    });
+
+    await page.getByTestId('cache-commit-bottom-1').click();
+    await expect(page.getByTestId('cache-pending-bottom-1')).toHaveAttribute('data-changes', '0');
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
     await tap(page, 'dismiss-bearers-bottom-1', 5);
 
     await steps.step('cached', {
-      description: 'On the veldt north of Mombasa twenty rations and five muskets are cached under the bottom seat\'s marker, and five bearers are dismissed, the eight taps one line at the rail: the chart shows 80 rations, no muskets and 10 bearers; the panel shows the cached goods in a column to the right of the expedition\'s, item by item, with the control that takes them back between the two columns, and how the lightened expedition can move',
+      description: 'On the veldt north of Mombasa twenty rations and five muskets are cached under the bottom seat\'s marker, and five bearers are dismissed, the eight taps one line at the rail: the chart shows 80 rations, no muskets and 10 bearers; the tick tapped, the panel shows the cached goods beside the expedition\'s, item by item, each between the − that takes some back and the + that caches more, and how the lightened expedition can move',
       verifications: [
-        { spec: 'The cached column holds 20 food and 5 muskets, each with its take-back control between the columns; the muskets\' row stays though none are left; the movement notes count 15 people', check: async () => {
+        { spec: 'The cached column holds 20 food and 5 muskets, each with its − to take some back; the muskets\' row stays though none are left; the movement notes count 15 people', check: async () => {
           await expect(page.getByTestId('cache-row-1-bottom-1')).toHaveAttribute('data-open', 'true');
-          await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveAttribute('data-count', '20');
-          await expect(page.getByTestId('cache-item-muskets-1-bottom-1')).toHaveAttribute('data-count', '5');
-          await expect(page.getByTestId('take-food-1-bottom-1')).toBeVisible();
-          await expect(page.getByTestId('take-muskets-1-bottom-1')).toBeVisible();
-          await expect(page.getByTestId('reorganise-row-muskets-bottom-1').locator('.have').first()).toHaveAttribute('data-count', '0');
-          await expect(page.getByTestId('cache-muskets-bottom-1')).toHaveCount(0);
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '20');
+          await expect(page.getByTestId('cache-item-muskets-bottom-1')).toHaveAttribute('data-count', '5');
+          await expect(page.getByTestId('cache-less-food-bottom-1')).toBeEnabled();
+          await expect(page.getByTestId('cache-less-muskets-bottom-1')).toBeEnabled();
+          await expect(page.getByTestId('camp-have-muskets-bottom-1')).toHaveAttribute('data-count', '0');
+          await expect(page.getByTestId('cache-more-muskets-bottom-1')).toBeDisabled();
+          await expect(page.getByTestId('cache-commit-bottom-1')).toBeDisabled();
           await expect(page.getByTestId('cache-contents-1-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('recover-cache-1-bottom-1')).toHaveCount(0);
           await expect(page.getByTestId('camp-capacity-bottom-1')).toHaveAttribute('data-people', '16');
@@ -122,15 +150,16 @@ test.describe('023 - Caches and reorganisation', () => {
     });
 
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×10
-    await page.getByTestId('take-food-1-bottom-1').click();
+    await page.getByTestId('cache-less-food-bottom-1').click();
+    await page.getByTestId('cache-commit-bottom-1').click();
     await page.getByTestId('reorganise-step-bottom-1').click(); // ×1
 
     await steps.step('taken-back', {
-      description: 'Ten of the cached rations are taken back with the control between the columns: the chart has 90 rations and the cached column holds ten with the muskets',
+      description: 'Ten of the cached rations are taken back with the − beside their count and the tick: the chart has 90 rations and the cached column holds ten with the muskets',
       verifications: [
         { spec: 'The cached column holds 10 food and 5 muskets, the chart 90 food; the camp\'s line grew by the taking', check: async () => {
-          await expect(page.getByTestId('cache-item-food-1-bottom-1')).toHaveAttribute('data-count', '10');
-          await expect(page.getByTestId('cache-item-muskets-1-bottom-1')).toHaveAttribute('data-count', '5');
+          await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '10');
+          await expect(page.getByTestId('cache-item-muskets-bottom-1')).toHaveAttribute('data-count', '5');
           await expect(page.getByTestId('have-food-bottom-1')).toHaveAttribute('data-count', '90');
           await expect(page.getByTestId('cache-note-bottom-1').last()).toHaveText('20 food, 5 muskets cached; 5 bearers dismissed; 10 food taken back from the cache');
           const s = await state(page);
@@ -148,7 +177,7 @@ test.describe('023 - Caches and reorganisation', () => {
     await page.getByTestId('reorganise-bottom-1').click();
     await expect(page.getByTestId('cache-row-1-bottom-1')).toHaveAttribute('data-open', 'false');
     await expect(page.getByTestId('cache-contents-1-bottom-1')).toHaveText('10 food, 5 muskets');
-    await expect(page.getByTestId('take-food-1-bottom-1')).toHaveCount(0);
+    await expect(page.getByTestId('cache-item-food-bottom-1')).toHaveAttribute('data-count', '0');
     await expect(page.getByTestId('recover-cache-1-bottom-1')).toBeVisible();
     await page.getByTestId('recover-cache-1-bottom-1').click();
 

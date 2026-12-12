@@ -66,7 +66,7 @@ test.describe('018 - Defeat, escape and victory', () => {
     await page.getByTestId('policy-3-bottom-1').click();
 
     await steps.step('village-found', {
-      description: 'The show of force wins: six warriors fall to the volley and the rest are driven off. Four prisoners are taken and the village is found, so the panel at the edge asks whether to release them or keep them and loot',
+      description: 'The show of force wins: six warriors fall to the volley and the rest are driven off. Four prisoners are taken and the village is found, so the panel at the edge asks whether to release them or keep them and loot, and the box beside the hex asks the same in brief, each choice there a control to tap',
       verifications: [
         { spec: 'The victory note reads four prisoners and the village found; the chart already counts the prisoners as bearers', check: async () => {
           await withLogOpen(page, 'bottom-1', async () => {
@@ -84,6 +84,14 @@ test.describe('018 - Defeat, escape and victory', () => {
           expect(s.turn!.phase).toBe('spoils');
           expect(s.tribes[1]).toMatchObject({ warriors: 2, pending: { prisoners: 4, policy: 3, original: 12 } });
           expect(s.diagnostics).toEqual([]);
+        } },
+        { spec: 'The box beside the hex says "Village found" with the prisoners counted and the two choices to tap (prompt 125)', check: async () => {
+          await expect(page.getByTestId('roll-box')).toHaveAttribute('data-hex', 'c24r12');
+          const col = page.locator('[data-testid^="roll-box-col-"][data-ask="Village found"]');
+          await expect(col).toHaveAttribute('data-choice', 'true');
+          await expect(col).toHaveAttribute('data-live', 'true');
+          await expect(col.locator('.group')).toHaveText('Tribe 1: 4 prisoners');
+          await expect(col.locator('.pick')).toHaveText([/Release the prisoners/, /Keep them as bearers and loot/]);
         } }
       ]
     });
@@ -95,7 +103,8 @@ test.describe('018 - Defeat, escape and victory', () => {
     await expect(page.getByTestId('dice-mode-real')).toHaveAttribute('aria-checked', 'true');
     await page.getByTestId('options-close').click();
     await expect(page.getByTestId('dicecam-dock')).toHaveAttribute('data-status', 'active');
-    await page.getByTestId('spoils-keep-bottom-1').click();
+    // Kept, by a tap on the choice in the box (prompt 125).
+    await page.locator('[data-testid^="roll-box-col-"][data-ask="Village found"] .pick').nth(1).click();
     await expect(page.getByTestId('dice-edge-bottom-1')).toBeVisible();
 
     await steps.step('loot-asked', {

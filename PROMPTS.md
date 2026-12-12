@@ -787,3 +787,9 @@ the second reading is correct... the river should continue (to an unexplored hex
 end this game still isn't working
 
 `Outcome: the game was ended while the hunt's die was asked for, and while a throw is awaited the game took nothing but the throw: the ending was refused without a word. "End this game" now works then too: the throw is abandoned and the table cleared (scenario 060, G-233). Endings refused before the fix stay refused when a game is replayed.`
+
+## 125. 2026-12-11
+
+After "any natives?" roll, leave the post-roll using the same layout as the pre-roll content.  tapping in the box for "how to approach" should select an option. "are they hostile" and "surprised" seem to change a lot as well, especially immediately after the roll happens. Village found should appear in the box (with release or keep as clickable options); cache interface should let you change the amount cached (up and down) before committing
+
+`Outcome: (1, 3) Read as the box changing size as dice come in: every column now has one width and height, and a throw of several dice has its dice's places drawn before they are thrown, so the answer fills what was there (scenario 058, G-234). (2) The policies under "How to approach?" are tapped in the box; the list at the edge stays. (4) A village found has its column, "Village found" with the prisoners counted, release and keep to tap (scenario 018, G-235). (5) At the camp each kind of goods has the cache's count between − and +, and nothing is cached or taken back until the tick is tapped (scenario 023, G-236).`

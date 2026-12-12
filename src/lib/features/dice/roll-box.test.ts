@@ -5,7 +5,7 @@ import { created, event, resetSequence } from '$lib/game/test-fixtures';
 import { card } from '$features/cards/deck';
 import { moveTargets } from '$features/exploration/reducer';
 import type { GameEvent } from '$lib/game/events';
-import { answeredColumn, approachColumn, invalidDirections, pendingColumn } from './roll-box';
+import { answeredColumn, approachColumn, invalidDirections, pendingColumn, spoilsColumn } from './roll-box';
 
 beforeEach(resetSequence);
 
@@ -119,7 +119,7 @@ describe('a meeting with natives in the box (prompt 120)', () => {
     expect(pendingColumn(s)).toBeNull();
     const box = approachColumn(s)!;
     expect(box).toMatchObject({ hex: 'c24r12', seat: 'bottom-1' });
-    expect(box.column).toMatchObject({ heading: 'How to approach?', group: 'Tribe 1: 12 warriors', choice: true, rolled: null });
+    expect(box.column).toMatchObject({ heading: 'How to approach?', group: 'Tribe 1: 12 warriors', choice: 'approach', rolled: null });
     expect(box.column.rows!.map((r) => `${r.face} ${r.text}`)).toEqual(['1 Defensive stand', '2 Retreat', '3 Show of force', '4 Ignore them', '5 Friendly approach']);
     // The policy picked answers the column like a die's row.
     expect(approachColumn(s, 3)!.column.rolled).toEqual([3]);
@@ -136,6 +136,19 @@ describe('a meeting with natives in the box (prompt 120)', () => {
     expect(approachColumn(s)).toBeNull();
     // An ask that is not about natives has no such line.
     expect(pendingColumn(reduce(stepping()))!.column.group).toBeUndefined();
+  });
+  it('a village found has its column too, no die: release the prisoners or keep them (prompt 125)', () => {
+    const won = reduce([...met(), event('natives/policy', { seat: 'bottom-1', policy: 3 })]);
+    expect(won.turn!.phase).toBe('spoils');
+    const box = spoilsColumn(won)!;
+    expect(box).toMatchObject({ hex: 'c24r12', seat: 'bottom-1' });
+    expect(box.column).toMatchObject({ heading: 'Village found', choice: 'spoils', rolled: null });
+    expect(box.column.group).toMatch(/^Tribe 1: \d+ prisoners?$/);
+    expect(box.column.rows!.map((r) => `${r.face} ${r.text}`)).toEqual(['1 Release the prisoners', '2 Keep them as bearers and loot']);
+    expect(spoilsColumn(won, 2)!.column.rolled).toEqual([2]);
+    // No village, no column: the natives are still to be approached.
+    expect(spoilsColumn(reduce(met()))).toBeNull();
+    expect(approachColumn(won)).toBeNull();
   });
 });
 
