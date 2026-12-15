@@ -799,3 +799,9 @@ After "any natives?" roll, leave the post-roll using the same layout as the pre-
 no, dismissing men or eating animals should only happen on a confirm, not immediately.  So we need a confirm and a close.
 
 `Outcome: nothing at the camp is done at a tap any more: men to dismiss (well and sick apart), animals to loose or eat and water to pour out each have a count between − and +, like the cache, with the expedition shown as it would be; the tick confirms everything set at once, and × closes the camp with nothing done (scenarios 023, 048, 015; G-236). Digging up an earlier cache still acts at its tap.`
+
+## 127. 2026-12-15
+
+remove the hunt results information at the end of the turn when the next disaster card is drawn.  make the drawn disaster cards self-reveal after five seconds.
+
+`Outcome: (1) the hunt's column in the box beside the hex goes as the next disaster card leaves the deck, instead of staying dimmed through the next turn; the result at the edge keeps its five seconds. (2) Read as turning face up: a disaster card lying face down turns over by itself five seconds after it lands, or at a tap before; it then stays until applied (scenario 061, G-237, VITE_CARD_REVEAL_MS).`

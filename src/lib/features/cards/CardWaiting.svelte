@@ -1,6 +1,6 @@
 <script lang="ts">
   // A card drawn, landed face down on its player's turn record (PROMPTS.md, prompt 100): it waits there, turned to
-  // its player, until tapped. Then it turns over (prompt 102): what the card says is on its hidden side, so it is
+  // its player, until tapped; a disaster card turns over by itself after five seconds (prompt 127). Then it turns over (prompt 102): what the card says is on its hidden side, so it is
   // read as the card comes round, and as it turns the card travels and grows into the panel that will show it at
   // the player's edge, ending exactly where that panel stands. It lies above the scrims that hold the table for a
   // disaster card or the roll for first player, since turning it over is the thing to do.
@@ -23,10 +23,12 @@
     hold?: number | null;
     /** Turn over as soon as it has landed, without a tap: a hand dealt is not kept face down (prompt 120). */
     auto?: boolean;
+    /** Turn over without a tap after `ms` (`hold`: at a `card-reveal:next` event on the window); null to wait for the tap. */
+    reveal?: { ms: number; hold: boolean } | null;
     /** The card has turned over: show it. */
     onturned: () => void;
   }
-  let { seat, at, width, facing, count, target, auto = false, hold = null, onturned }: Props = $props();
+  let { seat, at, width, facing, count, target, auto = false, reveal = null, hold = null, onturned }: Props = $props();
   const height = $derived((width * 565) / 825);
   let turning = $state(false);
   /** The panel turned into: its centre on the page and its own size, and a copy of it for the card's hidden side. */
@@ -63,6 +65,16 @@
     if (hold === null) return;
     addEventListener('card-turn:next', finish);
     return () => removeEventListener('card-turn:next', finish);
+  });
+  $effect(() => {
+    if (!reveal) return;
+    const over = () => void turn();
+    if (reveal.hold) {
+      addEventListener('card-reveal:next', over);
+      return () => removeEventListener('card-reveal:next', over);
+    }
+    const t = setTimeout(over, reveal.ms);
+    return () => clearTimeout(t);
   });
 </script>
 

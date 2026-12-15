@@ -64,3 +64,4 @@ Each directory is one numbered scenario: a spec, committed baseline screenshots,
 | 058 | [A meeting with natives in the box](058-natives-in-the-box/README.md) | The box opens the meeting with how to approach, in brief, and every die of it says how many the natives are |
 | 059 | [The hands dealt are face up](059-hands-dealt-face-up/README.md) | As the game starts the hands dealt turn up by themselves when they land: only the first turn's draw lies face down |
 | 060 | [Ending the game while dice are asked for](060-ending-while-dice-are-asked/README.md) | "End this game" works while the table waits for a throw: the throw is abandoned and the table cleared |
+| 061 | [A disaster card turns itself over](061-disaster-card-turns-itself/README.md) | The hunt's result leaves the box beside the hex as the next disaster card is drawn; the card lies face down for five seconds at most, then turns over by itself |

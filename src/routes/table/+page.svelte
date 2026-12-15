@@ -30,7 +30,7 @@
   import EuropeTurn from '$features/turn/EuropeTurn.svelte';
   import { canOutfitAgain, nothingBought } from '$features/expedition/outfit';
   import { dealtInEurope, destinations, homeNotice, sailNotice, timing, FLIP_MS, SAIL_NOTICE_MS, type Destination } from '$features/turn/europe';
-  import { MOST_FLIGHTS, STAGGER_MS, cardsDrawn, flightSetting, turnSetting, type Point as TablePoint } from '$features/cards/flight';
+  import { MOST_FLIGHTS, REVEAL_MS, STAGGER_MS, cardsDrawn, flightSetting, turnSetting, type Point as TablePoint } from '$features/cards/flight';
   import Icon from '$lib/ui/Icon.svelte';
   import TurnControls from '$features/turn/TurnControls.svelte';
   import MovePrompt from '$features/turn/MovePrompt.svelte';
@@ -563,11 +563,14 @@
   // the cards it stands for wait unseen at that seat's edge. Nothing flies while the last turn's result (its hunt)
   // still stands at an edge or the board is playing out a die: the draw waits its turn.
   const CARD_FLIGHT = flightSetting(typeof location === 'undefined' ? '' : location.search, import.meta.env.VITE_CARD_FLIGHT_MS);
+  // A disaster card lying face down turns over by itself after five seconds (prompt 127): `?card-reveal=<ms>` (`hold`,
+  // moved on by `card-reveal:next`), else `VITE_CARD_REVEAL_MS`.
+  const CARD_REVEAL = timing(typeof location === 'undefined' ? '' : location.search, 'card-reveal', import.meta.env.VITE_CARD_REVEAL_MS, REVEAL_MS);
   const CARD_TURN_HOLD = turnSetting(typeof location === 'undefined' ? '' : location.search);
   /** `open`: the cards are not kept face down once they land (the hands dealt as the game starts, prompt 120). */
   type Drawn = ReturnType<typeof cardsDrawn>[number] & { open?: boolean };
-  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number; slot?: CardId; open?: boolean }
-  interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number; open: boolean }
+  interface Flight { id: number; seat: string; from: TablePoint; to: TablePoint; width: number; facing: number; delay: number; count: number; slot?: CardId; open?: boolean; reveals: boolean }
+  interface Waiting { seat: string; at: TablePoint; width: number; facing: number; count: number; open: boolean; reveals: boolean }
   let pendingDraws = $state<Drawn[]>([]);
   let flights = $state<Flight[]>([]);
   let waitingCards = $state<Waiting[]>([]);
@@ -635,7 +638,7 @@
         // No row to land in (the seat's panel stands aside): the card is simply there, face down, when the row returns.
         if (!deck || !seat || !to) return void down.push(d.id);
         // The card stands on its end in the row, as on the deck: it lands a quarter turn round from its player's facing.
-        made.push({ id: ++flightId, seat: d.seat, from: deck, to, width: Math.max(to.width, to.height), facing: rotationFor(seat.edge) + 90, delay: i * STAGGER_MS, count: 1, slot: d.id });
+        made.push({ id: ++flightId, seat: d.seat, from: deck, to, width: Math.max(to.width, to.height), facing: rotationFor(seat.edge) + 90, delay: i * STAGGER_MS, count: 1, slot: d.id, reveals: false });
       });
       pendingDeals = [];
       if (down.length) dealt = dealt.map((d) => (down.includes(d.id) ? { ...d, landed: true } : d));
@@ -657,7 +660,7 @@
         // The deck lies on its end: a card's length is the longer side of its box.
         const width = Math.max(deck.width, deck.height);
         const n = Math.min(d.count, MOST_FLIGHTS);
-        for (let i = 0; i < n; i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS, count: d.count, open: d.open });
+        for (let i = 0; i < n; i++) made.push({ id: ++flightId, seat: d.seat, from: deck, to, width, facing: rotationFor(seat.edge), delay: i * STAGGER_MS, count: d.count, open: d.open, reveals: d.kind === 'disaster' });
       }
       pendingDraws = [];
       flights = [...flights, ...made];
@@ -673,8 +676,17 @@
     if (f.slot) return void (dealt = dealt.map((d) => (d.id === f.slot ? { ...d, landed: true } : d)));
     if (flights.some((x) => x.seat === f.seat)) return;
     const earlier = waitingCards.find((w) => w.seat === f.seat);
-    waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0), open: Boolean(f.open) && (earlier?.open ?? true) }];
+    waitingCards = [...waitingCards.filter((w) => w.seat !== f.seat), { seat: f.seat, at: f.to, width: f.width, facing: f.facing, count: f.count + (earlier?.count ?? 0), open: Boolean(f.open) && (earlier?.open ?? true), reveals: f.reveals || (earlier?.reveals ?? false) }];
   }
+  // The hunt that closed the last turn (and the sick after it) is over once the next disaster card is drawn (prompt
+  // 127): its columns in the box beside the hex go as the card leaves the deck, when the result at the edge has been read.
+  let spentAtDraw = $state<string[]>([]);
+  $effect(() => {
+    if (spentAtDraw.length === 0 || lingering || reveal || revealQueue.length) return;
+    const keys = spentAtDraw;
+    spentAtDraw = [];
+    answeredBoxes = untrack(() => answeredBoxes).filter((a) => !keys.includes(a.column.key));
+  });
   let lastSeen: GameState | null = null;
   $effect(() => {
     const now = gameState;
@@ -708,6 +720,7 @@
       // So is what was done with the village found (prompt 125).
       const spoiled = last?.type === 'natives/spoils' ? spoilsColumn(before, SPOILS_CHOICES.indexOf((last.payload as { choice?: 'release' | 'keep' }).choice ?? 'release') + 1) : null;
       keepAnswered(answered ? [answered] : approached ? [approached] : spoiled ? [spoiled] : !before.awaiting ? tableDecided(before, now) : []);
+      if (cardsDrawn(before, now).some((d) => d.kind === 'disaster')) spentAtDraw = untrack(() => answeredBoxes).map((a) => a.column.key);
     }
     if (AUTO_END_TURN) {
       const spent = endsItself(before, now, gameEvents.at(-1)?.type);
@@ -1358,7 +1371,7 @@
     <CardFlight seat={f.seat} from={f.from} to={f.to} width={f.width} facing={f.facing} ms={CARD_FLIGHT.ms} delay={f.delay} hold={CARD_FLIGHT.hold} onland={() => landed(f)} />
   {/each}
   {#each waitingCards as w (w.seat)}
-    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} auto={w.open} hold={CARD_TURN_HOLD} target={() => panelToTurnInto(w.seat)} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
+    <CardWaiting seat={w.seat} at={w.at} width={w.width} facing={w.facing} count={w.count} auto={w.open} reveal={w.reveals ? CARD_REVEAL : null} hold={CARD_TURN_HOLD} target={() => panelToTurnInto(w.seat)} onturned={() => (waitingCards = waitingCards.filter((x) => x.seat !== w.seat))} />
   {/each}
 
   <!-- A seat's span: its share of the edge, less the gap at each end along the long edges and less a rail's depth at each end along the short ones, so the corners belong to the long edges' rails; an even number of pixels keeps the centred content on whole pixels. -->

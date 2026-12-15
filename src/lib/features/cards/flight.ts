@@ -1,6 +1,6 @@
 // A card drawn flies from the deck to the player who drew it (PROMPTS.md, prompts 95 and 100): in an arc, lifted off
 // the table on the way and turning to face that player, face down all the way. It lands on the player's turn record
-// and waits there, face down, until the player taps it; then it turns over and the card is shown. This module is the
+// and waits there, face down, until the player taps it (a disaster card five seconds at most, prompt 127); then it turns over and the card is shown. This module is the
 // pure part: which cards a change of the game drew, and where a flying card is at each moment of its flight.
 import type { GameState } from '$lib/game/state';
 
@@ -71,6 +71,9 @@ export function flightPose(t: number, from: Point, to: Point, facing: number, st
   const round = ((((facing - start) % 360) + 540) % 360) - 180;
   return { x: a * from.x + b * cx + c * to.x, y: a * from.y + b * cy + c * to.y, turn: start + round * u || 0, scale: 1 + LIFT * Math.sin(Math.PI * u) };
 }
+
+/** How long a disaster card lies face down on its player's turn record before it turns over by itself (prompt 127). */
+export const REVEAL_MS = 5000;
 
 /** How long a card tapped takes to turn over, growing into the panel that shows it (prompt 102). */
 export const TURN_OVER_MS = 700;
