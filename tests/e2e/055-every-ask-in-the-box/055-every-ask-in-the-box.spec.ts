@@ -42,7 +42,7 @@ test.describe('055 - Every ask of a turn in the box', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Every ask of a turn in the box',
-      'The box beside the hex is not only for the step into a new hex and the meeting with its natives (prompt 114): every ask of a turn thrown while the expedition is in a hex opens its column there, beside the hex the expedition stands in. Here the turn ends on the Niger and the evening\'s hunt is asked for: the box lists the six faces of the hunt\'s die with what each would bag, and the die thrown, keeps its row marked. The dice of a disaster card and of the sick are shown the same way (scenarios 051 and 047). The direction dice stay on the board, and a roll thrown in Europe, for first player, has no hex to stand beside.'
+      'The box beside the hex is not only for the step into a new hex and the meeting with its natives (prompt 114): every ask of a turn thrown while the expedition is in a hex opens its column there, beside the hex the expedition stands in. Here the turn ends on the Niger and the evening\'s hunt is asked for: the box lists the six faces of the hunt\'s die with what each would bag, and the die thrown, keeps its row marked. The dice of a disaster card and of the sick are shown the same way (scenarios 051 and 047). The direction dice stay on the board, and a roll thrown in Europe, for first player, has no hex to stand beside. The box can be dragged aside to see the board it covers (prompt 129), and a tap that does not drag it goes through to the board.'
     );
 
     // The setting of scenario 053 (seed 60): canoes up the Niger from Brass to c2r6, physical dice switched on there.
@@ -105,6 +105,47 @@ test.describe('055 - Every ask of a turn in the box', () => {
           const s = await state(page);
           expect(s.awaiting).toBeNull();
           expect(s.diagnostics).toEqual([]);
+        } }
+      ]
+    });
+
+    // The result at the edge read, the box is dragged by its title (prompt 129) to the far side of the table.
+    await page.getByTestId('dice-result-ok-bottom-1').click();
+    await expect(page.getByTestId('dice-result-scrim')).toHaveCount(0);
+    const home = (await page.getByTestId('roll-box').boundingBox())!;
+    const title = (await page.getByTestId('roll-box-heading-0').boundingBox())!;
+    const grip = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 250, grip.y - 150, { steps: 4 });
+    await page.mouse.move(grip.x + 500, grip.y - 300, { steps: 4 });
+    await page.mouse.up();
+
+    await steps.step('box-moved-aside', {
+      description: 'The box is dragged away from the hexes it covered, by any part of it that is not a choice, and stays where it was put',
+      verifications: [
+        { spec: 'The box stands where it was dragged, its size and its result as they were, wholly on the table, and the game has not changed', check: async () => {
+          const box = page.getByTestId('roll-box');
+          await expect(box).toHaveAttribute('data-moved', 'true');
+          const b = (await box.boundingBox())!;
+          expect(Math.abs(b.x - (home.x + 500))).toBeLessThan(1.5);
+          expect(Math.abs(b.y - (home.y - 300))).toBeLessThan(1.5);
+          expect(Math.abs(b.width - home.width)).toBeLessThan(1);
+          await expect(page.getByTestId('roll-box-col-0')).toHaveAttribute('data-rolled', '1');
+          expect((await state(page)).diagnostics).toEqual([]);
+        } },
+        { spec: 'A tap on the box that does not drag it reaches the hex beneath', check: async () => {
+          const b = (await page.getByTestId('roll-box').boundingBox())!;
+          await page.evaluate(() => {
+            const w = window as unknown as { tapped: string[] };
+            w.tapped = [];
+            document.addEventListener('click', (e) => w.tapped.push((e.target as Element).closest('[data-testid^="hex-"], [data-testid="roll-box"]')?.getAttribute('data-testid') ?? ''), { capture: true });
+          });
+          await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+          const tapped = await page.evaluate(() => (window as unknown as { tapped: string[] }).tapped);
+          expect(tapped[0]).toBe('roll-box');
+          expect(tapped[1]).toMatch(/^hex-c\d+r\d+$/);
+          await expect(page.getByTestId('roll-box')).toBeVisible();
         } }
       ]
     });

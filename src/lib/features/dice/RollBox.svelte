@@ -6,6 +6,9 @@
   // panels, kept inside the screen. Its dice are only read; a column that is a choice and no die (how to approach
   // the natives, the village found) is tapped on the choice (prompt 125).
   //
+  // It is dragged aside by any part that is not a choice, to see the board beneath (prompt 129), and stays where it
+  // was put while it is about the same hex; a tap that does not drag it still goes through to the board.
+  //
   // Every column has one size, whatever it asks (prompt 125): the dice of a throw have their places drawn before
   // they are thrown and their result its line, so the dice coming in fill what was there and nothing moves.
   //
@@ -14,6 +17,7 @@
   // slides to the side away from the hex, leaving its place blank; about a second later the next ask fades in there
   // and the title of the one before fades back, no longer the ask.
   import { onMount, tick, untrack } from 'svelte';
+  import { dragPanel } from '$lib/tabletop/drag';
   import type { BoxColumn } from './roll-box';
 
   interface Rect { x: number; y: number; w: number; h: number }
@@ -131,8 +135,39 @@
     // Beside its hex and not turned on its side, the box is held by the edge nearest the hex, so a column more or
     // less never moves that edge, not even for the frame before the new width is measured.
     const edge = !sideways && x === beside(x >= cx ? 1 : -1) ? x - (x >= cx ? 1 : -1) * (bw / 2) : null;
-    return { x, y, edge, side: x >= cx ? 1 : -1, rect: { x: left, y: top, w: Math.max(x + bw / 2, at.x + at.w) - left, h: Math.max(y + bh / 2, at.y + at.h) - top } };
+    return { x, y, edge, side: x >= cx ? 1 : -1, bw, bh, rect: { x: left, y: top, w: Math.max(x + bw / 2, at.x + at.w) - left, h: Math.max(y + bh / 2, at.y + at.h) - top } };
   });
+  // Where a hand has dragged the box from its place beside the hex: forgotten when the box is about another hex. A box
+  // grown by a column since is brought back within the screen. The panels keep clear of its first place all the same,
+  // so none of them jumps while it is dragged.
+  let dragged = $state({ x: 0, y: 0 });
+  let dragging = false;
+  $effect(() => {
+    void hex;
+    untrack(() => (dragged = { x: 0, y: 0 }));
+  });
+  const offset = $derived.by(() => {
+    if (!place || (dragged.x === 0 && dragged.y === 0)) return { x: 0, y: 0 };
+    const within = (v: number, half: number, max: number) => Math.max(half, Math.min(max - half, v));
+    return { x: within(place.x + dragged.x, place.bw / 2, viewport.w) - place.x, y: within(place.y + dragged.y, place.bh / 2, viewport.h) - place.y };
+  });
+  function grab(e: PointerEvent) {
+    dragging = false;
+    dragPanel(e, box ?? undefined, () => offset, () => viewport, (to) => {
+      // A finger is never quite still: a few pixels are a tap yet.
+      if (!dragging && Math.hypot(to.x - offset.x, to.y - offset.y) < 6) return;
+      dragging = true;
+      dragged = to;
+    });
+  }
+  /** A tap on the box that is neither a choice nor the end of a drag is meant for the board beneath it. */
+  function through(e: MouseEvent) {
+    if (dragging || !box || (e.target as Element).closest('button')) return;
+    box.style.visibility = 'hidden';
+    const beneath = document.elementFromPoint(e.clientX, e.clientY);
+    box.style.visibility = '';
+    beneath?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY }));
+  }
   $effect(() => {
     onplace?.(place?.rect ?? null);
   });
@@ -144,6 +179,7 @@
   const chosen = (c: BoxColumn, face: number) => c.rows !== null && c.rolled !== null && c.rolled.at(-1) === face; // two empty directions are told as one answer: the last is this die's
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="roll-box"
   class:placed={place !== null}
@@ -151,6 +187,9 @@
   data-hex={hex}
   data-seat={seat}
   data-columns={visible.length}
+  data-moved={offset.x !== 0 || offset.y !== 0}
+  onpointerdown={grab}
+  onclick={through}
   data-stage={stage}
   data-near={nearLeft ? 'left' : 'right'}
   class:near-left={nearLeft}
@@ -160,7 +199,7 @@
   aria-label="What the dice are rolled for in the hex"
   bind:offsetWidth={w}
   bind:offsetHeight={h}
-  style="left:{place?.edge ?? place?.x ?? 0}px; top:{place?.y ?? 0}px; --rotation:{rotation}deg; --tx:{place && place.edge !== null ? (place.side > 0 ? '0%' : '-100%') : '-50%'}"
+  style="left:{(place?.edge ?? place?.x ?? 0) + offset.x}px; top:{(place?.y ?? 0) + offset.y}px; --rotation:{rotation}deg; --tx:{place && place.edge !== null ? (place.side > 0 ? '0%' : '-100%') : '-50%'}"
 >
   {#each visible as c, i (c.key)}
     <div
@@ -228,7 +267,8 @@
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
     font-family: 'Nile Sans', 'DejaVu Sans', sans-serif;
     font-size: calc(var(--target) * 0.27);
-    pointer-events: none;
+    touch-action: none;
+    user-select: none;
     transform: translate(var(--tx, -50%), -50%) rotate(var(--rotation));
     visibility: hidden;
   }
@@ -272,7 +312,6 @@
     border-color: var(--ink);
   }
   .pick {
-    pointer-events: auto;
     flex: 1;
     display: flex;
     align-items: center;

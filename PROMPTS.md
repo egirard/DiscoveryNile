@@ -811,3 +811,9 @@ remove the hunt results information at the end of the turn when the next disaste
 allow the player to move the game results panel to other locations so they can see what's behind
 
 `Outcome: read as the standings shown when a game ends: they are dragged aside by any part that is not a control, as the panels at the seats already are, and stay within the table (scenario 030, G-238). The box of dice results beside a hex still stands by its hex.`
+
+## 129. 2026-12-15
+
+I did mean the boxes near to the target hex.
+
+`Outcome: the box beside the hex is dragged aside by any part that is not a choice, asking or answered, and stays there while it is about the same hex; a tap that does not drag it still goes through to the board (scenario 055, G-239). The standings at the game's end stay movable too.`
