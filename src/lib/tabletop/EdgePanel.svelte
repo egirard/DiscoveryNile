@@ -2,6 +2,7 @@
   // A player-facing panel on the board next to a seat's rail: positioned along that seat's span
   // of its edge and rotated toward the seat, so the player reads it upright.
   import { untrack, type Snippet } from 'svelte';
+  import { dragPanel } from './drag';
   import { positionAlongEdge, rotationFor, type Seat } from './seats';
 
   interface Rect {
@@ -37,34 +38,11 @@
   let ax = $state(0);
   let ay = $state(0);
   let el: HTMLDivElement | undefined = $state();
-  function grab(e: PointerEvent) {
-    if (e.button !== 0 || !el) return;
-    if ((e.target as HTMLElement).closest('button, input, select, textarea, a, canvas, [role="button"], [role="menu"], [role="slider"]')) return;
-    const from = { x: e.clientX - dx, y: e.clientY - dy };
-    const move = (m: PointerEvent) => {
-      const r = el!.getBoundingClientRect();
-      // Keep the panel's box within the viewport: trim the step that would take it out.
-      let nx = m.clientX - from.x;
-      let ny = m.clientY - from.y;
-      const sx = nx - dx;
-      const sy = ny - dy;
-      if (r.left + sx < 0) nx = dx - r.left;
-      if (r.right + sx > viewport.w) nx = dx + viewport.w - r.right;
-      if (r.top + sy < 0) ny = dy - r.top;
-      if (r.bottom + sy > viewport.h) ny = dy + viewport.h - r.bottom;
-      dx = nx;
-      dy = ny;
-    };
-    const drop = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', drop);
-      window.removeEventListener('pointercancel', drop);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', drop);
-    window.addEventListener('pointercancel', drop);
-    e.preventDefault();
-  }
+  const grab = (e: PointerEvent) =>
+    dragPanel(e, el, () => ({ x: dx, y: dy }), () => viewport, (to) => {
+      dx = to.x;
+      dy = to.y;
+    });
 
   const along = $derived(positionAlongEdge(seat));
   const rotation = $derived(rotationFor(seat.edge));

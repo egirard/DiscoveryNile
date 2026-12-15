@@ -1172,7 +1172,7 @@
   {/if}
 
   {#if gameState.ended}
-    <GameOver ended={gameState.ended} game={gameState.games + 1} oncontinue={() => game?.append('game/continued', {})} />
+    <GameOver ended={gameState.ended} game={gameState.games + 1} {viewport} oncontinue={() => game?.append('game/continued', {})} />
   {/if}
 
   {#if awaiting && awaitingSeat}

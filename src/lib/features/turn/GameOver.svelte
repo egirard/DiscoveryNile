@@ -1,19 +1,25 @@
 <script lang="ts">
   // The game's end (rules: Description of Game): the standings in the middle of the table, the winner first, and the
-  // offer of a new game, the board as printed again (prompt 80).
+  // offer of a new game, the board as printed again (prompt 80). They can be dragged aside, like the panels at the
+  // seats, to see the board beneath (prompt 128).
   import type { GameEnd } from '$lib/game/state';
+  import { dragPanel } from '$lib/tabletop/drag';
   import { colourFor } from '$features/explorers/colours';
   import { fmtPoints } from '$features/scoring/transits';
 
   interface Props {
     ended: GameEnd;
     game: number;
+    viewport: { w: number; h: number };
     oncontinue: () => void;
   }
-  let { ended, game, oncontinue }: Props = $props();
+  let { ended, game, viewport, oncontinue }: Props = $props();
+  let el: HTMLDivElement | undefined = $state();
+  let offset = $state({ x: 0, y: 0 });
 </script>
 
-<div class="over" data-testid="game-over" data-round={ended.round} data-reason={ended.reason} data-winners={ended.winners.join(',')} data-e2e-fit>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="over" bind:this={el} style="transform:translate({offset.x}px, {offset.y}px)" onpointerdown={(e) => dragPanel(e, el, () => offset, () => viewport, (to) => (offset = to))} data-moved={offset.x !== 0 || offset.y !== 0} data-testid="game-over" data-round={ended.round} data-reason={ended.reason} data-winners={ended.winners.join(',')} data-e2e-fit>
   <p class="title">Game {game} over after {ended.round} round{ended.round === 1 ? '' : 's'}</p>
   <ol class="standings">
     {#each ended.standings as s (s.seat)}
@@ -35,6 +41,7 @@
     left: 50%;
     top: 50%;
     translate: -50% -50%;
+    touch-action: none;
     display: grid;
     justify-items: center;
     gap: var(--gap);

@@ -35,7 +35,7 @@ test.describe('030 - Game end and continuation', () => {
     const steps = new TestStepHelper(page, testInfo);
     steps.setMetadata(
       'Game end and continuation',
-      'A game runs to an agreed number of rounds, a hundred unless changed with the chooser under the start control (which offers no limit too), or ends when every seat with an explorer votes for it on the retire panel. At the end every explorer in Europe publishes all he can, every explorer retires, and the standings appear in the middle of the table with the winner marked. A tap starts a new game on the same map: what was published stays known, with its tribes and the records to beat, while scores, explorers and the deck start afresh.'
+      'A game runs to an agreed number of rounds, a hundred unless changed with the chooser under the start control (which offers no limit too), or ends when every seat with an explorer votes for it on the retire panel. At the end every explorer in Europe publishes all he can, every explorer retires, and the standings appear in the middle of the table with the winner marked; they can be dragged aside to see the board beneath. A tap starts a new game on the same map: what was published stays known, with its tribes and the records to beat, while scores, explorers and the deck start afresh.'
     );
 
     // Seed 26 as in scenario 025: bottom-1 ($727) pays passage to Mombasa, maps c24r12 (veldt where a river rises) and is
@@ -118,6 +118,36 @@ test.describe('030 - Game end and continuation', () => {
           const s = await state(page);
           expect(s.ended).toMatchObject({ round: 5, reason: 'limit', winners: ['bottom-1'] });
           expect(s.diagnostics).toEqual([]);
+        } }
+      ]
+    });
+
+    // The standings are dragged by their title (prompt 128), past the corner of the table: they stop at its edges.
+    const board = (await page.getByTestId('game-over').boundingBox())!;
+    const title = (await page.getByTestId('game-over').locator('.title').boundingBox())!;
+    const grip = { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.move(grip.x - 300, grip.y + 100, { steps: 4 });
+    const midway = (await page.getByTestId('game-over').boundingBox())!;
+    expect(Math.abs(midway.x - (board.x - 300))).toBeLessThan(1.5);
+    expect(Math.abs(midway.y - (board.y + 100))).toBeLessThan(1.5);
+    await page.mouse.move(2, 400, { steps: 4 });
+    await page.mouse.up();
+    await page.mouse.move(960, 2);
+
+    await steps.step('standings-moved-aside', {
+      description: 'The standings are dragged out of the middle by any part that is not a control, and the board they covered can be seen; they stop at the edge of the table',
+      verifications: [
+        { spec: 'The standings stand at the left edge, wholly on the table and off their old place; the game is still over', check: async () => {
+          const panel = page.getByTestId('game-over');
+          await expect(panel).toHaveAttribute('data-moved', 'true');
+          const b = (await panel.boundingBox())!;
+          expect(Math.abs(b.x)).toBeLessThan(1.5);
+          expect(b.y).toBeGreaterThanOrEqual(0);
+          expect(b.x + b.width).toBeLessThan(board.x);
+          await expect(page.getByTestId('continue-game')).toBeVisible();
+          expect((await state(page)).ended).not.toBeNull();
         } }
       ]
     });

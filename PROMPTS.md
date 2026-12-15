@@ -805,3 +805,9 @@ no, dismissing men or eating animals should only happen on a confirm, not immedi
 remove the hunt results information at the end of the turn when the next disaster card is drawn.  make the drawn disaster cards self-reveal after five seconds.
 
 `Outcome: (1) the hunt's column in the box beside the hex goes as the next disaster card leaves the deck, instead of staying dimmed through the next turn; the result at the edge keeps its five seconds. (2) Read as turning face up: a disaster card lying face down turns over by itself five seconds after it lands, or at a tap before; it then stays until applied (scenario 061, G-237, VITE_CARD_REVEAL_MS).`
+
+## 128. 2026-12-15
+
+allow the player to move the game results panel to other locations so they can see what's behind
+
+`Outcome: read as the standings shown when a game ends: they are dragged aside by any part that is not a control, as the panels at the seats already are, and stay within the table (scenario 030, G-238). The box of dice results beside a hex still stands by its hex.`
