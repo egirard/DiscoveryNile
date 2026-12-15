@@ -817,3 +817,9 @@ allow the player to move the game results panel to other locations so they can s
 I did mean the boxes near to the target hex.
 
 `Outcome: the box beside the hex is dragged aside by any part that is not a choice, asking or answered, and stays there while it is about the same hex; a tap that does not drag it still goes through to the board (scenario 055, G-239). The standings at the game's end stay movable too.`
+
+## 130. 2026-12-15
+
+please push and commit and get everything up to date
+
+`Outcome: the 34 commits waiting on main were pushed, the implementation plan was given its entry for prompts 127 to 129, and that and this log were committed and pushed after them.`
